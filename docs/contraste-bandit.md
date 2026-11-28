@@ -26,7 +26,7 @@ Resultado: las 4 alertas esperadas aparecen en ambos lados, con la misma línea.
 | `safe_subprocess_list.py` | 7 | sin alerta | B603 sin shell (LOW), B607 ruta parcial (LOW) | Ruido: la lista de argumentos sin shell es el uso recomendado |
 | `safe_os_path.py` | — | sin alerta | sin alerta | Coincide |
 
-Resultado: Bandit emite 6 alertas sobre los ejemplos seguros, todas de severidad MEDIUM o LOW.
+Resultado: Bandit emite 5 alertas sobre los ejemplos seguros (2 MEDIUM y 3 LOW).
 Nuestras reglas no emiten ninguna. Las dos MEDIUM son falsos positivos claros porque el argumento
 es un literal, que es justo lo que CG001 distingue.
 
@@ -65,8 +65,8 @@ si se quiere cubrir, hay que resolver los alias de import en el escáner.
 
 - En los 4 ejemplos inseguros, nuestras reglas y Bandit coinciden con la misma línea.
 - En los ejemplos seguros, Bandit da 2 falsos positivos MEDIUM (`eval`/`exec` con literal) y
-  4 alertas LOW de ruido; nuestras reglas no dan ninguna.
-- En el código del proyecto, Bandit da 6 alertas LOW/MEDIUM que son ruido; nuestras reglas dan 0.
+  3 alertas LOW de ruido; nuestras reglas no dan ninguna.
+- En el código del proyecto, Bandit da 6 alertas (5 LOW y 1 MEDIUM) que son ruido; nuestras reglas dan 0.
 - Limitación principal de nuestras reglas: no siguen alias ni importaciones directas (sección 4).
   Bandit sí las sigue. Por eso CG001/CG002 son un complemento, no un reemplazo.
 

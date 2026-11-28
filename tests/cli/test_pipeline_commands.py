@@ -7,21 +7,21 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from codeguard.adapters.mutation import MutantSpec
+from codeguard.adapters.mutation import MutantApplyError, MutantSpec, load_catalog
+from codeguard.adapters.mutation.evaluator import MutantEvaluation, classify
 from codeguard.application.run_pipeline import (
     MutantOutcome,
     MutationReport,
     PipelineOptions,
     _build_source,
-    _classify_mutant_outcome,
     _compute_sciref_hashes,
-    _load_equivalent_mutant_ids,
+    _to_outcome,
     run_mutation_stage,
     run_scan_stage,
 )
 from codeguard.cli.main import app
 from codeguard.cli.pipeline_commands import _coverage_text, _resolve_run_id, _resolve_timeouts
-from codeguard.domain import MutantStatus, ProposalSourceKind
+from codeguard.domain import ProposalSourceKind
 from codeguard.domain.execution import ExecutedTest, ExecutionOutcome, SuiteResult
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -309,7 +309,10 @@ def test_cli_pipeline_helpers_and_error_paths(
         ["mutate", "--run-id", "mocked", "--out", str(tmp_path)],
     )
     assert mutate_ok.exit_code == 0, mutate_ok.output
-    assert "1/4 detectados (1 sobrevivientes, 1 timeouts)" in mutate_ok.output
+    assert (
+        "1/2 detectados (1 sobrevivientes, 1 equivalente(s) aparte, 1 inválido(s), 1 timeouts)"
+        in mutate_ok.output
+    )
 
 
 def test_pipeline_stage_guards_and_mutant_classification(tmp_path: Path) -> None:
@@ -328,7 +331,8 @@ def test_pipeline_stage_guards_and_mutant_classification(tmp_path: Path) -> None
 
     non_dict_catalog = tmp_path / "bad_catalog.yaml"
     non_dict_catalog.write_text("- item1\n", encoding="utf-8")
-    assert _load_equivalent_mutant_ids(non_dict_catalog) == frozenset()
+    with pytest.raises(MutantApplyError, match="top-level 'mutants' list"):
+        load_catalog(non_dict_catalog)
 
     opts = PipelineOptions(
         run_id="x",
@@ -350,7 +354,6 @@ def test_pipeline_stage_guards_and_mutant_classification(tmp_path: Path) -> None
         exit_code=0,
         duration_seconds=0.1,
     )
-    assert (
-        _classify_mutant_outcome(spec, timed_out, frozenset()).status == MutantStatus.INVALID.value
-    )
-    assert _classify_mutant_outcome(spec, green, frozenset()).status == MutantStatus.SURVIVED.value
+    for suite, expected in ((timed_out, "INVALID"), (green, "SURVIVED")):
+        outcome = _to_outcome(MutantEvaluation(spec, classify("M99", suite), suite))
+        assert outcome.status == expected

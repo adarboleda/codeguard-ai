@@ -52,8 +52,8 @@ def _write_run(run_dir: Path, mutants: list, findings: list, ledger: list) -> No
 
 
 def _rows(path: Path) -> list[list[str]]:
-    with path.open(encoding="utf-8", newline="") as handle:
-        return list(csv.reader(handle))
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return list(csv.reader(handle, delimiter=";"))
 
 
 def test_writes_three_csv_files_with_headers(tmp_path: Path) -> None:
@@ -99,13 +99,13 @@ def test_findings_keep_commas_quotes_and_accents_intact(tmp_path: Path) -> None:
     assert row["line"] == "7"
 
 
-def test_ledger_joins_case_ids_with_semicolon(tmp_path: Path) -> None:
+def test_ledger_joins_case_ids_with_a_comma_and_space(tmp_path: Path) -> None:
     _write_run(tmp_path, [], [], [LEDGER])
 
     rows = _rows(export_run_csv(tmp_path)["ledger"])
     row = dict(zip(rows[0], rows[1], strict=True))
 
-    assert row["case_ids"] == "clamp_cl_01;clamp_cl_02"
+    assert row["case_ids"] == "clamp_cl_01, clamp_cl_02"
     assert row["reason"] == ""
     assert row["status"] == "valid"
 
@@ -127,3 +127,51 @@ def test_missing_artifact_is_reported_by_name(tmp_path: Path, missing: str) -> N
 
     with pytest.raises(ValueError, match=missing.replace(".", r"\.")):
         export_run_csv(tmp_path)
+
+
+def test_files_open_correctly_in_excel_for_spanish_locales(tmp_path: Path) -> None:
+    """UTF-8 BOM (accents survive a double click) and ';' (Excel es-ES/es-EC list separator)."""
+    finding = {**FINDING, "recommendation": "No ejecutar código construido en tiempo de ejecución"}
+    _write_run(tmp_path, [], [finding], [])
+
+    path = export_run_csv(tmp_path)["findings"]
+
+    raw = path.read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf")
+    header_line = raw.decode("utf-8-sig").splitlines()[0]
+    assert header_line.split(";")[:3] == ["rule_id", "severity", "file_path"]
+    assert "," not in header_line  # a comma-separated header would collapse into one Excel column
+    assert "código" in raw.decode("utf-8-sig")
+
+
+def test_semicolons_inside_text_stay_in_their_cell(tmp_path: Path) -> None:
+    text = "No ejecutar código; usar ast.literal_eval; revisar"
+    _write_run(tmp_path, [], [{**FINDING, "recommendation": text}], [])
+
+    rows = _rows(export_run_csv(tmp_path)["findings"])
+
+    assert len(rows[1]) == len(rows[0])  # the extra ';' did not add columns
+    assert dict(zip(rows[0], rows[1], strict=True))["recommendation"] == text
+
+
+@pytest.mark.parametrize("danger", ["=1+1", "+SUM(A1)", "-2+3", "@cmd", "\t=x"])
+def test_cells_that_excel_would_run_as_formulas_are_neutralised(
+    tmp_path: Path, danger: str
+) -> None:
+    _write_run(tmp_path, [], [], [{**LEDGER, "detail": danger}])
+
+    rows = _rows(export_run_csv(tmp_path)["ledger"])
+
+    assert dict(zip(rows[0], rows[1], strict=True))["detail"] == "'" + danger
+
+
+def test_numbers_and_ordinary_text_are_not_altered(tmp_path: Path) -> None:
+    mutant = {**MUTANT, "exit_code": -9, "duration_seconds": -0.5}
+    _write_run(tmp_path, [mutant], [], [{**LEDGER, "detail": "tests/test_x.py::test_y: ok"}])
+
+    outputs = export_run_csv(tmp_path)
+
+    mutants = dict(zip(*_rows(outputs["mutants"])[:2], strict=True))
+    assert (mutants["exit_code"], mutants["duration_seconds"]) == ("-9", "-0.5")
+    ledger = dict(zip(*_rows(outputs["ledger"])[:2], strict=True))
+    assert ledger["detail"] == "tests/test_x.py::test_y: ok"

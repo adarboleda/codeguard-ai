@@ -3,310 +3,446 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CodeGuard AI — Reporte ({{ run_id }})</title>
+  <title>CodeGuard AI: reporte de la corrida {{ run_id }}</title>
   <style>
     :root {
-      --bg: #f6f8fa;
-      --surface: #ffffff;
-      --border: #d0d7de;
-      --text: #1f2328;
-      --muted: #656d76;
-      --accent: #0969da;
-      --ok-bg: #dafbe1;
-      --ok-fg: #116329;
-      --bad-bg: #ffebe9;
-      --bad-fg: #cf222e;
-      --warn-bg: #fff8c5;
-      --warn-fg: #9a6700;
-      --neutral-bg: #eaeef2;
-      --neutral-fg: #424a53;
+      --ink: #14213d;
+      --ink-soft: #4a5873;
+      --ground: #edf0f4;
+      --paper: #ffffff;
+      --rule: #cfd6e0;
+      --rule-soft: #e4e9f0;
+      --pass: #0b6b57;
+      --pass-bg: #dff3ec;
+      --fail: #b42e24;
+      --fail-bg: #fbe5e2;
+      --hold: #8a5a00;
+      --hold-bg: #fdf0cf;
+      --neutral: #4a5873;
+      --neutral-bg: #e4e9f0;
+      --display: Bahnschrift, "DIN Alternate", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+      --text: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+      --code: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
     }
     * { box-sizing: border-box; }
+    html { scroll-padding-top: 4rem; }
     body {
       margin: 0;
-      padding: 2rem 1.25rem;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      background: var(--ground);
+      color: var(--ink);
+      font-family: var(--text);
+      font-size: 0.9375rem;
+      line-height: 1.55;
+    }
+    a { color: var(--ink); text-underline-offset: 0.18em; }
+    a:focus-visible, .table-scroll:focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 2px;
+    }
+    .skip {
+      position: absolute;
+      left: -999px;
+      background: var(--ink);
+      color: var(--paper);
+      padding: 0.5rem 0.9rem;
+    }
+    .skip:focus { left: 0.5rem; top: 0.5rem; z-index: 10; }
+
+    /* ---- barra superior con navegación ---- */
+    .masthead {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .masthead-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.6rem 1.25rem;
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem 2rem;
+      flex-wrap: wrap;
+    }
+    .brand { font-family: var(--display); font-size: 1.1rem; font-weight: 600; letter-spacing: 0.01em; }
+    .masthead nav { display: flex; gap: 0.25rem 1.25rem; flex-wrap: wrap; }
+    .masthead nav a {
+      color: #cfd8ea;
+      text-decoration: none;
+      font-size: 0.875rem;
+      padding: 0.15rem 0;
+      border-bottom: 2px solid transparent;
+    }
+    .masthead nav a:hover { color: var(--paper); border-bottom-color: var(--paper); }
+    .masthead a:focus-visible { outline-color: var(--paper); }
+
+    /* ---- hoja de lectura ---- */
+    .sheet {
+      max-width: 1120px;
+      margin: 1.5rem auto 3rem;
+      background: var(--paper);
+      padding: 2.25rem 2rem 2.5rem;
+      box-shadow: 0 0 0 1px var(--rule);
+    }
+    h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; line-height: 1.15; }
+    h1 { font-size: 2.125rem; }
+    h2 { font-size: 1.5rem; padding-top: 0.9rem; border-top: 3px solid var(--ink); }
+    h3 { font-size: 1.125rem; margin: 2rem 0 0.6rem; }
+    section { margin-top: 3rem; }
+    section.opening { margin-top: 0; }
+    .run-id { color: var(--ink-soft); margin: 0 0 0.4rem; }
+
+    /* ---- apertura: veredicto y cadena del pipeline ---- */
+    .verdict {
+      font-size: 1.1875rem;
       line-height: 1.5;
+      max-width: 62ch;
+      margin: 1rem 0 1.75rem;
     }
-    .container { max-width: 1120px; margin: 0 auto; }
-    header, section {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 1.5rem;
-      margin-bottom: 1.5rem;
+    .pipeline {
+      list-style: none;
+      counter-reset: step;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0 1rem;
     }
-    header h1 { margin: 0 0 0.5rem 0; font-size: 1.5rem; }
-    h2 {
-      margin: 0 0 1rem 0;
-      font-size: 1.25rem;
-      border-bottom: 2px solid var(--border);
-      padding-bottom: 0.4rem;
+    .stage {
+      --c: var(--neutral);
+      border-top: 4px solid var(--c);
+      padding: 0.7rem 0 0.9rem;
+      display: flex;
+      flex-direction: column;
     }
-    h3 { margin: 1.25rem 0 0.6rem 0; font-size: 1.05rem; color: var(--text); }
-    .meta {
+    .stage-ok { --c: var(--pass); }
+    .stage-attention { --c: var(--hold); }
+    .stage-fail { --c: var(--fail); }
+    .stage-na { --c: var(--rule); }
+    .stage-info { border-top-style: dashed; }
+    .stage-label { font-weight: 600; font-size: 0.875rem; }
+    .stage-label::before {
+      counter-increment: step;
+      content: counter(step);
+      display: inline-block;
+      min-width: 1.35rem;
+      margin-right: 0.4rem;
+      text-align: center;
+      font-family: var(--display);
+      color: var(--paper);
+      background: var(--c);
+      border-radius: 50%;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .stage-value { font-family: var(--display); font-size: 1.3rem; line-height: 1.2; margin-top: 0.35rem; }
+    .stage-detail { color: var(--ink-soft); font-size: 0.8125rem; margin: 0.2rem 0 0.6rem; }
+    .stage-bar {
+      height: 5px;
+      margin-top: auto;
+      background: linear-gradient(to right, var(--c) var(--p), var(--rule-soft) var(--p));
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .facts {
       display: flex;
       flex-wrap: wrap;
-      gap: 1rem 2rem;
-      font-size: 0.9rem;
-      color: var(--muted);
+      gap: 0.5rem 2.5rem;
+      margin: 1.5rem 0 0;
+      padding-top: 1rem;
+      border-top: 1px solid var(--rule);
+      font-size: 0.8125rem;
     }
-    .meta strong { color: var(--text); }
-    nav.toc { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem; }
-    nav.toc a {
-      text-decoration: none;
-      color: var(--accent);
-      font-weight: 600;
-      font-size: 0.9rem;
-      padding: 0.25rem 0.6rem;
-      background: #ddf4ff;
-      border-radius: 6px;
-    }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-      gap: 0.75rem;
-      margin-bottom: 1rem;
-    }
-    .kpi {
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 0.75rem;
-      background: #fbfcfd;
-    }
-    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
-    .kpi .value { font-size: 1.3rem; font-weight: 700; margin-top: 0.2rem; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 0.5rem;
-      font-size: 0.875rem;
-    }
-    th, td {
-      border: 1px solid var(--border);
-      padding: 0.45rem 0.6rem;
-      text-align: left;
-      vertical-align: top;
-    }
-    th { background: #f3f5f8; font-weight: 600; }
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.82rem;
-      background: #f3f5f8;
-      padding: 0.1rem 0.3rem;
-      border-radius: 4px;
-      overflow-wrap: anywhere;
-    }
-    .badge {
-      display: inline-block;
-      padding: 0.15rem 0.45rem;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-    }
-    .badge-ok { background: var(--ok-bg); color: var(--ok-fg); }
-    .badge-bad { background: var(--bad-bg); color: var(--bad-fg); }
-    .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
-    .badge-neutral { background: var(--neutral-bg); color: var(--neutral-fg); }
-    .empty { color: var(--muted); font-style: italic; margin: 0.5rem 0; }
-    .timings { margin-top: 0.75rem; font-size: 0.85rem; color: var(--muted); }
-    .note { color: var(--muted); font-size: 0.85rem; margin: 0.25rem 0 0; }
-    /* Las tablas anchas se desplazan dentro de su propio contenedor, no la página entera. */
-    .table-scroll { overflow-x: auto; margin-top: 0.5rem; }
-    .table-scroll table { margin-top: 0; min-width: 36rem; }
-    .nowrap, th { white-space: nowrap; }
+    .facts div { display: flex; gap: 0.45rem; }
+    .facts dt { color: var(--ink-soft); }
+    .facts dd { margin: 0; font-weight: 600; }
+
+    /* ---- cifras de cada sección ---- */
+    .figures { display: flex; flex-wrap: wrap; margin: 1.25rem 0 0.5rem; padding: 0; }
+    .figures div { padding: 0 1.75rem 0 1rem; margin-bottom: 0.5rem; border-left: 2px solid var(--rule); }
+    .figures div:first-child { border-left: 0; padding-left: 0; }
+    .figures dt { color: var(--ink-soft); font-size: 0.8125rem; }
+    .figures dd { margin: 0; font-family: var(--display); font-size: 1.625rem; line-height: 1.2; }
+    .reading { color: var(--ink-soft); margin: 0.75rem 0 0; max-width: 70ch; }
+
+    /* ---- tablas ---- */
+    .table-scroll { overflow-x: auto; margin-top: 0.6rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .table-scroll table { min-width: 36rem; }
+    th, td { padding: 0.5rem 0.7rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule-soft); }
+    th { white-space: nowrap; font-weight: 600; border-bottom: 2px solid var(--ink); background: var(--paper); }
+    .nowrap { white-space: nowrap; }
     .nowrap code { overflow-wrap: normal; }
     td.detail { min-width: 12rem; overflow-wrap: anywhere; }
-    tr.row-bad td { background: #fff5f4; }
-    a:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    tr.row-bad td { background: var(--fail-bg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    code {
+      font-family: var(--code);
+      font-size: 0.8125rem;
+      background: var(--neutral-bg);
+      padding: 0.08rem 0.3rem;
+      border-radius: 3px;
+      overflow-wrap: anywhere;
+    }
+    .more { color: var(--ink-soft); font-size: 0.8125rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.1rem 0.5rem;
+      border-radius: 3px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .badge-ok { background: var(--pass-bg); color: var(--pass); }
+    .badge-bad { background: var(--fail-bg); color: var(--fail); }
+    .badge-warn { background: var(--hold-bg); color: var(--hold); }
+    .badge-neutral { background: var(--neutral-bg); color: var(--neutral); }
+    .bar { display: inline-block; width: 4.5rem; height: 6px; margin-right: 0.5rem; vertical-align: middle;
+           background: linear-gradient(to right, var(--pass) var(--p), var(--rule-soft) var(--p)); }
+    .empty { color: var(--ink-soft); font-style: italic; margin: 0.75rem 0; }
+
+    /* ---- tablero de mutantes: la pieza central del reporte ---- */
+    .board { margin: 1.25rem 0 0.5rem; display: grid; gap: 0.6rem; }
+    .board-row { display: grid; grid-template-columns: 12rem 1fr; gap: 0.75rem; align-items: center; }
+    .board-fn { font-size: 0.875rem; overflow-wrap: anywhere; }
+    .tiles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .tile {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      min-width: 4.6rem;
+      padding: 0.45rem 0.7rem;
+      border: 2px solid var(--c);
+      background: var(--bg);
+      color: var(--c);
+      font-weight: 600;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .tile-glyph { font-family: var(--display); font-size: 1.05rem; line-height: 1; }
+    .tile-killed { --c: var(--pass); --bg: var(--pass-bg); }
+    .tile-survived { --c: var(--paper); --bg: var(--fail); border-color: var(--fail); }
+    .tile-equivalent { --c: var(--neutral); --bg: var(--paper); border-style: dashed; }
+    .tile-invalid { --c: var(--hold); --bg: var(--hold-bg); }
+    .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0.75rem 0 0; padding: 0;
+              color: var(--ink-soft); font-size: 0.8125rem; }
+    .legend b { font-family: var(--display); color: var(--ink); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); color: var(--ink-soft); font-size: 0.8125rem; max-width: 70ch; }
+
+    @media (max-width: 960px) {
+      .pipeline { grid-template-columns: 1fr; gap: 0; }
+      .stage { border-top: 0; border-left: 4px solid var(--c); padding: 0.55rem 0 0.7rem 0.9rem; margin-bottom: 0.6rem; }
+      .stage-info { border-left-style: dashed; }
+      .board-row { grid-template-columns: 1fr; gap: 0.3rem; }
+    }
     @media (max-width: 640px) {
-      body { padding: 1rem 0.75rem; }
-      header, section { padding: 1rem; margin-bottom: 1rem; }
-      h2 { font-size: 1.1rem; }
-      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .sheet { margin: 0; padding: 1.25rem 1rem 2rem; box-shadow: none; }
+      h1 { font-size: 1.6rem; }
+      h2 { font-size: 1.3rem; }
+      .verdict { font-size: 1.0625rem; }
+      .masthead-inner { padding: 0.5rem 1rem; }
+      .figures div { padding-right: 1rem; }
     }
     @media print {
-      body { background: #fff; padding: 0; }
-      header, section { border: none; padding: 0; }
+      body { background: #fff; }
+      .masthead, .skip { display: none; }
+      .sheet { margin: 0; padding: 0; box-shadow: none; max-width: none; }
       .table-scroll { overflow: visible; }
-      tr { break-inside: avoid; }
+      tr, .tile, .stage { break-inside: avoid; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>CodeGuard AI — Reporte de Corrida</h1>
-      <div class="meta">
-        <span><strong>run_id:</strong> <code>{{ run_id }}</code></span>
-        <span><strong>Generado:</strong> {{ (generated_at_utc|string)[:16]|replace("T", " ") }} UTC</span>
-        {% if run_config.available %}
-        <span><strong>Semilla:</strong> {{ run_config.seed }}</span>
-        {% if run_config.sciref_sha256_combined %}
-        <span><strong>SHA-256 sciref:</strong> <code>{{ run_config.sciref_sha256_combined[:16] }}…</code></span>
-        {% endif %}
-        {% endif %}
-      </div>
-      {% if run_config.available and run_config.phase_durations %}
-      <div class="timings">
-        <strong>Tiempos por fase (s):</strong>
-        {% for phase, seconds in run_config.phase_durations.items() %}
-        <span>{{ phase }}={{ "%.3f"|format(seconds) }}s{% if not loop.last %}, {% endif %}</span>
-        {% endfor %}
-        — <strong>total={{ "%.3f"|format(run_config.total_duration) }}s</strong>
-      </div>
-      {% endif %}
-      <nav class="toc">
-        <a href="#functional-tests">1. Pruebas funcionales</a>
-        <a href="#mutation-analysis">2. Mutación</a>
-        <a href="#static-analysis">3. Avisos estáticos</a>
+  <a class="skip" href="#contenido">Ir al contenido</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <span class="brand">CodeGuard AI</span>
+      <nav aria-label="Secciones del reporte">
+        <a href="#ledger">Propuestas</a>
+        <a href="#execution">Ejecución</a>
+        <a href="#coverage">Cobertura</a>
+        <a href="#mutation-analysis">Mutación</a>
+        <a href="#static-analysis">Seguridad</a>
       </nav>
-    </header>
+    </div>
+  </header>
+
+  <main class="sheet" id="contenido">
+    <section class="opening" id="summary" aria-labelledby="title">
+      <p class="run-id">Corrida <code>{{ run_id }}</code></p>
+      <h1 id="title">Reporte de la corrida</h1>
+      <p class="verdict">{{ overview.verdict }}</p>
+      <ol class="pipeline" aria-label="Etapas del pipeline">
+        {% for stage in overview.stages %}
+        <li class="stage stage-{{ stage.state }}">
+          <div class="stage-label">{{ stage.label }}</div>
+          <div class="stage-value">{{ stage.value }}</div>
+          <div class="stage-detail">{{ stage.detail }}</div>
+          {% if stage.ratio is not none %}
+          <div class="stage-bar" style="--p: {{ '%.1f'|format(stage.ratio) }}%" role="img" aria-label="{{ '%.1f'|format(stage.ratio) }}%"></div>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      <dl class="facts">
+        <div><dt>Generado</dt><dd>{{ (generated_at_utc|string)[:16]|replace("T", " ") }} UTC</dd></div>
+        {% if run_config.available %}
+        <div><dt>Semilla</dt><dd>{{ run_config.seed }}</dd></div>
+        {% if run_config.sciref_sha256_combined %}
+        <div><dt>SHA-256 de sciref</dt><dd><code>{{ run_config.sciref_sha256_combined[:16] }}…</code></dd></div>
+        {% endif %}
+        {% if run_config.phase_durations %}
+        <div><dt>Tiempo total</dt><dd>{{ "%.1f"|format(run_config.total_duration) }} s</dd></div>
+        {% endif %}
+        {% endif %}
+      </dl>
+      {% if run_config.available and run_config.phase_durations %}
+      <p class="reading">Tiempo por fase:
+        {% for phase, seconds in run_config.phase_durations.items() %}{{ phase }} {{ "%.2f"|format(seconds) }} s{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+      {% endif %}
+    </section>
 
     <section id="functional-tests">
-      <h2>1. Pruebas funcionales (Ledger, Resultados y Cobertura)</h2>
+      <h2>1. Pruebas funcionales: propuestas, ejecución y cobertura</h2>
 
-      <h3>1.1 Ledger de validación</h3>
+      <h3 id="ledger">1.1 Ledger de validación</h3>
       {% if ledger.available %}
-      <div class="kpis">
-        <div class="kpi"><div class="label">Propuestas totales</div><div class="value">{{ ledger.total }}</div></div>
-        <div class="kpi"><div class="label">Válidas</div><div class="value">{{ ledger.valid }}</div></div>
-        <div class="kpi"><div class="label">Rechazadas</div><div class="value">{{ ledger.rejected }}</div></div>
-        <div class="kpi"><div class="label">Tasa de validez</div><div class="value">{{ "%.2f"|format(ledger.validity_pct) }}%</div></div>
-      </div>
+      <dl class="figures">
+        <div><dt>Propuestas totales</dt><dd>{{ ledger.total }}</dd></div>
+        <div><dt>Válidas</dt><dd>{{ ledger.valid }}</dd></div>
+        <div><dt>Rechazadas</dt><dd>{{ ledger.rejected }}</dd></div>
+        <div><dt>Tasa de validez</dt><dd>{{ "%.2f"|format(ledger.validity_pct) }}%</dd></div>
+      </dl>
       {% if ledger.by_reason %}
-      <p>
-        <strong>Motivos de rechazo:</strong>
+      <p class="reading"><strong>Motivos de rechazo:</strong>
         {% for reason, count in ledger.by_reason.items() %}
         <code>{{ reason }}={{ count }}</code>{% if not loop.last %}, {% endif %}
         {% endfor %}
       </p>
       {% endif %}
-      <p class="note">Las propuestas rechazadas aparecen primero y resaltadas. «Objetivo» muestra la función; el nombre completo está en el tooltip.</p>
+      <p class="reading">Las propuestas rechazadas aparecen primero y resaltadas. «Objetivo» muestra la función; el nombre completo está en el tooltip.</p>
       <div class="table-scroll" role="region" aria-label="Ledger de validación: todas las propuestas" tabindex="0">
         <table>
-        <thead>
-          <tr>
-            <th scope="col">ID propuesta</th>
-            <th scope="col">Casos</th>
-            <th scope="col">Objetivo</th>
-            <th scope="col">Origen</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Motivo</th>
-            <th scope="col">Detalle</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% set ledger_rows = (ledger.entries|rejectattr("status", "equalto", "valid")|list) + (ledger.entries|selectattr("status", "equalto", "valid")|list) %}
-          {% for entry in ledger_rows %}
-          <tr{% if entry.status != "valid" %} class="row-bad"{% endif %}>
-            <td class="nowrap"><code>{{ entry.proposal_id }}</code></td>
-            <td class="nowrap">{{ entry.case_ids|join(", ") or "—" }}</td>
-            <td class="nowrap"><code title="{{ entry.target }}">{{ entry.target.rsplit(".", 1)[-1] }}</code></td>
-            <td class="nowrap">{{ entry.source }}</td>
-            <td>
-              {% if entry.status == "valid" %}
-              <span class="badge badge-ok">valid</span>
-              {% else %}
-              <span class="badge badge-bad">rejected</span>
-              {% endif %}
-            </td>
-            <td class="nowrap">{{ entry.reason or "—" }}</td>
-            <td class="detail">{{ entry.detail or "—" }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
+          <thead>
+            <tr>
+              <th scope="col">ID propuesta</th>
+              <th scope="col">Casos</th>
+              <th scope="col">Objetivo</th>
+              <th scope="col">Origen</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Motivo</th>
+              <th scope="col">Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set ledger_rows = (ledger.entries|rejectattr("status", "equalto", "valid")|list) + (ledger.entries|selectattr("status", "equalto", "valid")|list) %}
+            {% for entry in ledger_rows %}
+            <tr{% if entry.status != "valid" %} class="row-bad"{% endif %}>
+              <td class="nowrap"><code>{{ entry.proposal_id }}</code></td>
+              <td class="nowrap">{{ entry.case_ids|join(", ") or "—" }}</td>
+              <td class="nowrap"><code title="{{ entry.target }}">{{ entry.target.rsplit(".", 1)[-1] }}</code></td>
+              <td class="nowrap">{{ entry.source }}</td>
+              <td>
+                {% if entry.status == "valid" %}
+                <span class="badge badge-ok">valid</span>
+                {% else %}
+                <span class="badge badge-bad">rejected</span>
+                {% endif %}
+              </td>
+              <td class="nowrap">{{ entry.reason or "—" }}</td>
+              <td class="detail">{{ entry.detail or "—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
         </table>
       </div>
       {% else %}
       <p class="empty">No se encontró <code>ledger.jsonl</code> para esta corrida.</p>
       {% endif %}
 
-      <h3>1.2 Resultados de ejecución (JUnit)</h3>
+      <h3 id="execution">1.2 Resultados de ejecución (JUnit)</h3>
       {% if execution.available %}
-      <div class="kpis">
-        <div class="kpi"><div class="label">Ejecutadas</div><div class="value">{{ execution.total }}</div></div>
-        <div class="kpi"><div class="label">Aprobadas</div><div class="value">{{ execution.passed }}</div></div>
-        <div class="kpi"><div class="label">Fallidas</div><div class="value">{{ execution.failed }}</div></div>
-        <div class="kpi"><div class="label">Errores</div><div class="value">{{ execution.errors }}</div></div>
-        <div class="kpi"><div class="label">Omitidas</div><div class="value">{{ execution.skipped }}</div></div>
-      </div>
+      <dl class="figures">
+        <div><dt>Ejecutadas</dt><dd>{{ execution.total }}</dd></div>
+        <div><dt>Aprobadas</dt><dd>{{ execution.passed }}</dd></div>
+        <div><dt>Fallidas</dt><dd>{{ execution.failed }}</dd></div>
+        <div><dt>Errores</dt><dd>{{ execution.errors }}</dd></div>
+        <div><dt>Omitidas</dt><dd>{{ execution.skipped }}</dd></div>
+      </dl>
       <div class="table-scroll" role="region" aria-label="Resultados de ejecución por prueba" tabindex="0">
         <table>
-        <thead>
-          <tr>
-            <th scope="col">Prueba</th>
-            <th scope="col">Resultado</th>
-            <th scope="col">Duración (s)</th>
-            <th scope="col">Mensaje</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% set test_rows = (execution.tests|rejectattr("outcome", "equalto", "passed")|list) + (execution.tests|selectattr("outcome", "equalto", "passed")|list) %}
-          {% for test in test_rows %}
-          <tr{% if test.outcome not in ("passed", "skipped") %} class="row-bad"{% endif %}>
-            <td class="nowrap"><code>{{ test.node_id }}</code></td>
-            <td>
-              {% if test.outcome == "passed" %}
-              <span class="badge badge-ok">passed</span>
-              {% elif test.outcome == "skipped" %}
-              <span class="badge badge-warn">skipped</span>
-              {% else %}
-              <span class="badge badge-bad">{{ test.outcome }}</span>
-              {% endif %}
-            </td>
-            <td>{{ "%.4f"|format(test.duration_seconds) }}</td>
-            <td>{{ test.message or "—" }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
+          <thead>
+            <tr>
+              <th scope="col">Prueba</th>
+              <th scope="col">Resultado</th>
+              <th scope="col">Duración (s)</th>
+              <th scope="col">Mensaje</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set test_rows = (execution.tests|rejectattr("outcome", "equalto", "passed")|list) + (execution.tests|selectattr("outcome", "equalto", "passed")|list) %}
+            {% for test in test_rows %}
+            <tr{% if test.outcome not in ("passed", "skipped") %} class="row-bad"{% endif %}>
+              <td class="nowrap"><code>{{ test.node_id }}</code></td>
+              <td>
+                {% if test.outcome == "passed" %}
+                <span class="badge badge-ok">passed</span>
+                {% elif test.outcome == "skipped" %}
+                <span class="badge badge-warn">skipped</span>
+                {% else %}
+                <span class="badge badge-bad">{{ test.outcome }}</span>
+                {% endif %}
+              </td>
+              <td>{{ "%.4f"|format(test.duration_seconds) }}</td>
+              <td class="detail">{{ test.message or "—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
         </table>
       </div>
       {% else %}
       <p class="empty">No se encontró <code>junit.xml</code> para esta corrida.</p>
       {% endif %}
 
-      <h3>1.3 Cobertura (sciref)</h3>
+      <h3 id="coverage">1.3 Cobertura (sciref)</h3>
       {% if coverage.available %}
-      <div class="kpis">
-        <div class="kpi"><div class="label">Cobertura de líneas</div><div class="value">{{ "%.2f"|format(coverage.line_pct) }}%</div></div>
-        <div class="kpi"><div class="label">Cobertura de ramas</div><div class="value">{{ "%.2f"|format(coverage.branch_pct) }}%</div></div>
+      <dl class="figures">
+        <div><dt>Cobertura de líneas</dt><dd>{{ "%.2f"|format(coverage.line_pct) }}%</dd></div>
+        <div><dt>Cobertura de ramas</dt><dd>{{ "%.2f"|format(coverage.branch_pct) }}%</dd></div>
         {% if coverage.modules %}
-        <div class="kpi"><div class="label">Sentencias</div><div class="value">{{ coverage.covered_lines }} / {{ coverage.statements }}</div></div>
-        <div class="kpi"><div class="label">Ramas</div><div class="value">{{ coverage.covered_branches }} / {{ coverage.branches }}</div></div>
+        <div><dt>Sentencias</dt><dd>{{ coverage.covered_lines }} / {{ coverage.statements }}</dd></div>
+        <div><dt>Ramas</dt><dd>{{ coverage.covered_branches }} / {{ coverage.branches }}</dd></div>
         {% endif %}
-      </div>
+      </dl>
       {% if coverage.html_index_exists %}
-      <p>Reporte detallado de cobertura: <a href="coverage_html/index.html">coverage_html/index.html</a></p>
+      <p class="reading">Reporte detallado de cobertura: <a href="coverage_html/index.html">coverage_html/index.html</a></p>
       {% endif %}
       {% if coverage.modules %}
       <div class="table-scroll" role="region" aria-label="Cobertura por módulo de sciref" tabindex="0">
         <table>
-        <thead>
-          <tr>
-            <th scope="col">Módulo</th>
-            <th scope="col">Líneas cubiertas</th>
-            <th scope="col">% Líneas</th>
-            <th scope="col">Ramas cubiertas</th>
-            <th scope="col">% Ramas</th>
-            <th scope="col">Líneas faltantes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for mod in coverage.modules %}
-          <tr>
-            <td><code>{{ mod.path }}</code></td>
-            <td>{{ mod.covered_lines }} / {{ mod.statements }}</td>
-            <td>{{ "%.2f"|format(mod.line_pct) }}%</td>
-            <td>{{ mod.covered_branches }} / {{ mod.branches }}</td>
-            <td>{{ "%.2f"|format(mod.branch_pct) }}%</td>
-            <td>{{ mod.missing_lines|join(", ") or "—" }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
+          <thead>
+            <tr>
+              <th scope="col">Módulo</th>
+              <th scope="col">Líneas cubiertas</th>
+              <th scope="col">% Líneas</th>
+              <th scope="col">Ramas cubiertas</th>
+              <th scope="col">% Ramas</th>
+              <th scope="col">Líneas faltantes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mod in coverage.modules %}
+            <tr>
+              <td class="nowrap"><code>{{ mod.path }}</code></td>
+              <td>{{ mod.covered_lines }} / {{ mod.statements }}</td>
+              <td class="nowrap"><span class="bar" style="--p: {{ '%.1f'|format(mod.line_pct) }}%"></span>{{ "%.2f"|format(mod.line_pct) }}%</td>
+              <td>{{ mod.covered_branches }} / {{ mod.branches }}</td>
+              <td class="nowrap"><span class="bar" style="--p: {{ '%.1f'|format(mod.branch_pct) }}%"></span>{{ "%.2f"|format(mod.branch_pct) }}%</td>
+              <td>{{ mod.missing_lines|join(", ") or "—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
         </table>
       </div>
       {% endif %}
@@ -318,55 +454,82 @@
     <section id="mutation-analysis">
       <h2>2. Mutación</h2>
       {% if mutation.available %}
-      <div class="kpis">
-        <div class="kpi"><div class="label">Mutantes totales</div><div class="value">{{ mutation.total }}</div></div>
-        <div class="kpi"><div class="label">Detectados (KILLED)</div><div class="value">{{ mutation.killed }}</div></div>
-        <div class="kpi"><div class="label">Sobrevivientes</div><div class="value">{{ mutation.survived }}</div></div>
-        <div class="kpi"><div class="label">Equivalentes</div><div class="value">{{ mutation.equivalent }}</div></div>
-        <div class="kpi"><div class="label">Inválidos</div><div class="value">{{ mutation.invalid }}</div></div>
-        <div class="kpi"><div class="label">Denominador válido</div><div class="value">{{ mutation.valid_denominator }}</div></div>
-        <div class="kpi"><div class="label">Tasa de mutación</div><div class="value">{{ "%.2f"|format(mutation.mutation_score_pct) }}%</div></div>
-      </div>
-      <p>
+      <dl class="figures">
+        <div><dt>Mutantes totales</dt><dd>{{ mutation.total }}</dd></div>
+        <div><dt>Detectados</dt><dd>{{ mutation.killed }}</dd></div>
+        <div><dt>Sobrevivientes</dt><dd>{{ mutation.survived }}</dd></div>
+        <div><dt>Equivalentes</dt><dd>{{ mutation.equivalent }}</dd></div>
+        <div><dt>Inválidos</dt><dd>{{ mutation.invalid }}</dd></div>
+        <div><dt>Denominador válido</dt><dd>{{ mutation.valid_denominator }}</dd></div>
+        <div><dt>Tasa de mutación</dt><dd>{{ "%.2f"|format(mutation.mutation_score_pct) }}%</dd></div>
+      </dl>
+      <p class="reading">
         Denominador explícito: <code>{{ mutation.killed }} / {{ mutation.valid_denominator }}</code>
         (excluye {{ mutation.equivalent }} equivalente(s) y {{ mutation.invalid }} inválido(s)).
+        Un mutante es un defecto introducido a propósito: si alguna prueba falla, la suite lo detecta.
       </p>
+
+      <div class="board" role="group" aria-label="Tablero de mutantes por función">
+        {% for group in mutation.by_function %}
+        <div class="board-row">
+          <div class="board-fn"><code>{{ group.function }}</code></div>
+          <ul class="tiles">
+            {% for item in group.mutants %}
+            <li class="tile tile-{{ item.status|lower }}" title="{{ item.mutant_id }}: {{ item.killed_by[0] if item.killed_by else (item.detail or item.status) }}">
+              <span class="tile-glyph" aria-hidden="true">{% if item.status == "KILLED" %}✓{% elif item.status == "SURVIVED" %}✗{% elif item.status == "EQUIVALENT" %}={% else %}!{% endif %}</span>
+              <span>{{ item.mutant_id }}</span>
+              <span class="sr-only">{% if item.status == "KILLED" %}detectado{% elif item.status == "SURVIVED" %}sobrevive{% elif item.status == "EQUIVALENT" %}equivalente{% else %}inválido{% endif %}</span>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+      <ul class="legend" aria-label="Leyenda del tablero">
+        <li><b>✓</b> detectado: alguna prueba falla</li>
+        <li><b>✗</b> sobrevive: ninguna prueba lo nota</li>
+        <li><b>=</b> equivalente: no se puede distinguir, va aparte</li>
+        <li><b>!</b> inválido: no cuenta como detección</li>
+      </ul>
+
       <div class="table-scroll" role="region" aria-label="Resultado de cada mutante" tabindex="0">
         <table>
-        <thead>
-          <tr>
-            <th scope="col">Mutante</th>
-            <th scope="col">Función</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Exit code</th>
-            <th scope="col">Timeout</th>
-            <th scope="col">Fallos</th>
-            <th scope="col">Duración (s)</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in mutation.outcomes %}
-          <tr{% if item.status == "SURVIVED" %} class="row-bad"{% endif %}>
-            <td><code>{{ item.mutant_id }}</code></td>
-            <td><code>{{ item.function }}</code></td>
-            <td>
-              {% if item.status == "KILLED" %}
-              <span class="badge badge-ok">KILLED</span>
-              {% elif item.status == "EQUIVALENT" %}
-              <span class="badge badge-neutral">EQUIVALENT</span>
-              {% elif item.status == "SURVIVED" %}
-              <span class="badge badge-bad">SURVIVED</span>
-              {% else %}
-              <span class="badge badge-warn">{{ item.status }}</span>
-              {% endif %}
-            </td>
-            <td>{{ item.exit_code if item.exit_code is not none else "—" }}</td>
-            <td>{{ "Sí" if item.timed_out else "No" }}</td>
-            <td>{{ item.failed }}</td>
-            <td>{{ "%.3f"|format(item.duration_seconds) }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
+          <thead>
+            <tr>
+              <th scope="col">Mutante</th>
+              <th scope="col">Función</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Detectado por</th>
+              <th scope="col">Exit code</th>
+              <th scope="col">Timeout</th>
+              <th scope="col">Fallos</th>
+              <th scope="col">Duración (s)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in mutation.outcomes %}
+            <tr{% if item.status == "SURVIVED" %} class="row-bad"{% endif %}>
+              <td><code>{{ item.mutant_id }}</code></td>
+              <td><code>{{ item.function }}</code></td>
+              <td>
+                {% if item.status == "KILLED" %}
+                <span class="badge badge-ok">KILLED</span>
+                {% elif item.status == "EQUIVALENT" %}
+                <span class="badge badge-neutral">EQUIVALENT</span>
+                {% elif item.status == "SURVIVED" %}
+                <span class="badge badge-bad">SURVIVED</span>
+                {% else %}
+                <span class="badge badge-warn">{{ item.status }}</span>
+                {% endif %}
+              </td>
+              <td class="nowrap">{% if item.killed_by %}<code>{{ item.killed_by[0] }}</code>{% if item.killed_by|length > 1 %} <span class="more">y {{ item.killed_by|length - 1 }} más</span>{% endif %}{% else %}—{% endif %}</td>
+              <td>{{ item.exit_code if item.exit_code is not none else "—" }}</td>
+              <td>{{ "Sí" if item.timed_out else "No" }}</td>
+              <td>{{ item.failed }}</td>
+              <td>{{ "%.3f"|format(item.duration_seconds) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
         </table>
       </div>
       {% else %}
@@ -377,45 +540,46 @@
     <section id="static-analysis">
       <h2>3. Avisos estáticos</h2>
       {% if static_analysis.available %}
-      <div class="kpis">
-        <div class="kpi"><div class="label">Total de hallazgos</div><div class="value">{{ static_analysis.total }}</div></div>
+      <dl class="figures">
+        <div><dt>Total de hallazgos</dt><dd>{{ static_analysis.total }}</dd></div>
         {% for rule_id, count in static_analysis.by_rule.items() %}
-        <div class="kpi"><div class="label">Regla {{ rule_id }}</div><div class="value">{{ count }}</div></div>
+        <div><dt>Regla {{ rule_id }}</dt><dd>{{ count }}</dd></div>
         {% endfor %}
-      </div>
+      </dl>
       {% if static_analysis.findings %}
+      <p class="reading">Son indicios para revisar, no sentencias: una alerta solo es un riesgo si el texto que llega a la llamada viene de una entrada no confiable.</p>
       <div class="table-scroll" role="region" aria-label="Hallazgos del análisis estático" tabindex="0">
         <table>
-        <thead>
-          <tr>
-            <th scope="col">Regla</th>
-            <th scope="col">Severidad</th>
-            <th scope="col">Ubicación</th>
-            <th scope="col">Fragmento</th>
-            <th scope="col">Mensaje</th>
-            <th scope="col">Recomendación</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for finding in static_analysis.findings %}
-          <tr>
-            <td class="nowrap"><code>{{ finding.rule_id }}</code></td>
-            <td>
-              {% if finding.severity == "HIGH" %}
-              <span class="badge badge-bad">{{ finding.severity }}</span>
-              {% elif finding.severity == "MEDIUM" %}
-              <span class="badge badge-warn">{{ finding.severity }}</span>
-              {% else %}
-              <span class="badge badge-neutral">{{ finding.severity }}</span>
-              {% endif %}
-            </td>
-            <td class="nowrap"><code>{{ finding.file_path }}:{{ finding.line }}:{{ finding.column }}</code></td>
-            <td><code>{{ finding.snippet }}</code></td>
-            <td>{{ finding.message }}</td>
-            <td>{{ finding.recommendation }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
+          <thead>
+            <tr>
+              <th scope="col">Regla</th>
+              <th scope="col">Severidad</th>
+              <th scope="col">Ubicación</th>
+              <th scope="col">Fragmento</th>
+              <th scope="col">Mensaje</th>
+              <th scope="col">Recomendación</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for finding in static_analysis.findings %}
+            <tr>
+              <td class="nowrap"><code>{{ finding.rule_id }}</code></td>
+              <td>
+                {% if finding.severity == "HIGH" %}
+                <span class="badge badge-bad">{{ finding.severity }}</span>
+                {% elif finding.severity == "MEDIUM" %}
+                <span class="badge badge-warn">{{ finding.severity }}</span>
+                {% else %}
+                <span class="badge badge-neutral">{{ finding.severity }}</span>
+                {% endif %}
+              </td>
+              <td class="nowrap"><code>{{ finding.file_path }}:{{ finding.line }}:{{ finding.column }}</code></td>
+              <td><code>{{ finding.snippet }}</code></td>
+              <td>{{ finding.message }}</td>
+              <td>{{ finding.recommendation }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
         </table>
       </div>
       {% else %}
@@ -425,6 +589,12 @@
       <p class="empty">No se encontró <code>findings.json</code> para esta corrida.</p>
       {% endif %}
     </section>
-  </div>
+
+    <footer>
+      Reporte generado por CodeGuard AI a partir de los archivos de la carpeta de la corrida:
+      <code>ledger.jsonl</code>, <code>junit.xml</code>, <code>coverage.json</code>,
+      <code>mutants.json</code> y <code>findings.json</code>. Cada cifra se puede comprobar allí.
+    </footer>
+  </main>
 </body>
 </html>
