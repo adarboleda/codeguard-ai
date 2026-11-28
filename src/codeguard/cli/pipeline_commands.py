@@ -78,8 +78,9 @@ def mutate_command(
         raise typer.Exit(code=1) from error
 
     typer.echo(
-        f"Mutantes evaluados: {report.killed}/{report.total} detectados "
-        f"({report.survived} sobrevivientes, {report.timed_out_count} timeouts) "
+        f"Mutantes evaluados: {report.killed}/{report.valid_denominator} detectados "
+        f"({report.survived} sobrevivientes, {report.equivalent} equivalente(s) aparte, "
+        f"{report.invalid} inválido(s), {report.timed_out_count} timeouts) "
         f"| archivo: {report.output_path}"
     )
 
@@ -213,7 +214,7 @@ def all_command(
         f"{result.proposals_valid}/{result.proposals_total} válidas | "
         f"{result.baseline_passed} pruebas base OK | "
         f"{_coverage_text(result.line_coverage_pct, result.branch_coverage_pct)} | "
-        f"{result.mutants_killed}/{result.mutants_total} mutantes detectados | "
+        f"{_mutants_text(result.mutants_killed, result.mutants_valid, result.mutants_total)} | "
         f"{result.findings_total} hallazgos estáticos | "
         f"run_config: {result.run_config_path}"
     )
@@ -223,3 +224,8 @@ def _coverage_text(line_pct: float | None, branch_pct: float | None) -> str:
     if line_pct is None or branch_pct is None:
         return "cobertura no disponible"
     return f"cobertura {line_pct:.1f} % líneas / {branch_pct:.1f} % ramas"
+
+
+def _mutants_text(killed: int, valid: int, total: int) -> str:
+    """``12/12 mutantes válidos detectados (13 en el catálogo)``: el denominador es explícito."""
+    return f"{killed}/{valid} mutantes válidos detectados ({total} en el catálogo)"

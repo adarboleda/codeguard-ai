@@ -10,8 +10,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import MappingProxyType
 
-import yaml
-
 import codeguard
 from codeguard.adapters.execution import (
     DEFAULT_TIMEOUT_SECONDS as DEFAULT_RUNNER_TIMEOUT_SECONDS,
@@ -29,12 +27,8 @@ from codeguard.adapters.generation import (
     TemplateProposalSource,
 )
 from codeguard.adapters.ledger import LEDGER_FILE_NAME, JsonlLedger
-from codeguard.adapters.mutation import (
-    PACKAGE_NAME,
-    MutantSpec,
-    load_catalog,
-    mutant_workspace,
-)
+from codeguard.adapters.mutation import PACKAGE_NAME, load_catalog
+from codeguard.adapters.mutation.evaluator import MutantEvaluation, evaluate_mutant_runs
 from codeguard.adapters.reporting import JinjaHtmlReportRenderer
 from codeguard.adapters.reporting.csv_export import export_run_csv
 from codeguard.adapters.specs import YamlSpecRepository
@@ -45,7 +39,7 @@ from codeguard.adapters.validation.import_rule import (
 )
 from codeguard.application.compute_metrics import ComputeMetrics
 from codeguard.application.generate_tests import GenerateTests, GenerationReport
-from codeguard.application.run_suite import RunSuite
+from codeguard.application.run_suite import RunSuite, valid_test_files
 from codeguard.application.validate_proposals import ValidateProposals, ValidationReport
 from codeguard.application.validation_chain import ValidationChain
 from codeguard.domain import Finding, FunctionContract, MutantStatus
@@ -71,6 +65,8 @@ class MutantOutcome:
     timed_out: bool
     failed: int
     duration_seconds: float
+    killed_by: tuple[str, ...] = ()  # ids de las pruebas que detectaron al mutante (CG-18)
+    detail: str = ""
 
 
 @dataclass(frozen=True)
@@ -91,6 +87,11 @@ class MutationReport:
     @property
     def survived(self) -> int:
         return sum(1 for item in self.outcomes if item.status == "SURVIVED")
+
+    @property
+    def valid_denominator(self) -> int:
+        """Mutantes válidos: detectados + sobrevivientes (equivalentes e inválidos, aparte)."""
+        return self.killed + self.survived
 
     @property
     def equivalent(self) -> int:
@@ -158,6 +159,7 @@ class PipelineResult:
     phase_durations_seconds: Mapping[str, float]
     line_coverage_pct: float | None = None  # baseline coverage of sciref (CG-17)
     branch_coverage_pct: float | None = None
+    mutants_valid: int = 0  # killed + survived: el denominador de la tasa de mutación
 
 
 def run_mutation_stage(
@@ -176,16 +178,13 @@ def run_mutation_stage(
         raise ValueError(f"reference package not found: {reference_dir / PACKAGE_NAME}")
 
     specs = load_catalog(catalog_path)
-    equivalent_ids = _load_equivalent_mutant_ids(catalog_path)
+    test_files = valid_test_files(JsonlLedger().read(ledger_path), run_dir / "proposals")
     runner = PytestSubprocessRunner(timeout_seconds)
-    ledger = JsonlLedger()
     with verify_sciref_integrity(reference_dir):
-        outcomes = tuple(
-            _evaluate_single_mutant(
-                spec, run_dir, ledger_path, reference_dir, runner, ledger, equivalent_ids
-            )
-            for spec in specs
+        evaluations = evaluate_mutant_runs(
+            specs, reference_dir, test_files, runner, run_dir / "mutants"
         )
+    outcomes = tuple(_to_outcome(evaluation) for evaluation in evaluations)
     output_path = run_dir / MUTANTS_FILE_NAME
     payload = [asdict(item) for item in outcomes]
     _write_json(output_path, payload)
@@ -317,6 +316,7 @@ class RunPipeline:
             baseline_failed=baseline.failed + baseline.errors,
             mutants_killed=mut_report.killed,
             mutants_total=mut_report.total,
+            mutants_valid=mut_report.valid_denominator,
             findings_total=len(scan_report.findings),
             phase_durations_seconds=MappingProxyType(dict(durations)),
             line_coverage_pct=baseline.coverage.line_pct if baseline.coverage else None,
@@ -378,55 +378,19 @@ def _validation_chain(
     )
 
 
-def _load_equivalent_mutant_ids(catalog_path: Path) -> frozenset[str]:
-    raw: object = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or not isinstance(raw.get("mutants"), list):
-        return frozenset()
-    return frozenset(
-        str(entry["id"])
-        for entry in raw["mutants"]
-        if isinstance(entry, dict) and entry.get("status") == "equivalent" and "id" in entry
-    )
-
-
-def _evaluate_single_mutant(
-    spec: MutantSpec,
-    run_dir: Path,
-    ledger_path: Path,
-    reference_dir: Path,
-    runner: PytestSubprocessRunner,
-    ledger: JsonlLedger,
-    equivalent_ids: frozenset[str],
-) -> MutantOutcome:
-    with mutant_workspace(spec, reference_dir) as mutated_root:
-        exec_report = RunSuite(runner, ledger).execute(
-            ledger_path=ledger_path,
-            proposals_dir=run_dir / "proposals",
-            package_root=mutated_root,
-            output_dir=run_dir / "mutants" / spec.id,
-        )
-    return _classify_mutant_outcome(spec, exec_report.result, equivalent_ids)
-
-
-def _classify_mutant_outcome(
-    spec: MutantSpec, result: SuiteResult, equivalent_ids: frozenset[str]
-) -> MutantOutcome:
-    if spec.id in equivalent_ids:
-        status = MutantStatus.EQUIVALENT.value
-    elif result.timed_out or (result.total == 0 and not result.is_green):
-        status = MutantStatus.INVALID.value
-    elif not result.is_green:
-        status = MutantStatus.KILLED.value
-    else:
-        status = MutantStatus.SURVIVED.value
+def _to_outcome(evaluation: MutantEvaluation) -> MutantOutcome:
+    """Flatten an evaluation into the row written to ``mutants.json``."""
+    result, suite = evaluation.result, evaluation.suite
     return MutantOutcome(
-        mutant_id=spec.id,
-        function=spec.function,
-        status=status,
-        exit_code=result.exit_code,
-        timed_out=result.timed_out,
-        failed=result.failed + result.errors,
+        mutant_id=result.mutant_id,
+        function=evaluation.spec.function,
+        status=result.status.value,
+        exit_code=suite.exit_code if suite else None,
+        timed_out=suite.timed_out if suite else False,
+        failed=(suite.failed + suite.errors) if suite else 0,
         duration_seconds=result.duration_seconds,
+        killed_by=result.killed_by,
+        detail=result.detail,
     )
 
 

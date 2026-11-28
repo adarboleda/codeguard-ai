@@ -1,7 +1,7 @@
 # Guion de demo (CG-28)
 
 Duración objetivo: 12 a 15 minutos. Demo en vivo de una corrida completa, con cifras de la
-corrida `real-jueves-plantillas` como respaldo si la red o la máquina fallan.
+corrida `templates-01` como respaldo si la red o la máquina fallan.
 
 ## Antes de la presentación
 
@@ -25,7 +25,7 @@ corrida `real-jueves-plantillas` como respaldo si la red o la máquina fallan.
 
 ## Comandos de la demo
 
-Un solo comando reproduce todo el pipeline (tarda cerca de un minuto):
+Un solo comando reproduce todo el pipeline (tarda menos de un minuto):
 
 ```
 codeguard all --run-id demo --scan-target samples/security
@@ -51,7 +51,7 @@ Su oráculo está en el comentario del archivo: 0 ≤ 5 ≤ 10, así que el resu
 | Cobertura de líneas y ramas de `sciref` | 100 % y 100 % |
 | Mutantes detectados | 12 de 12 válidos (100 %); M03 equivalente |
 | Alertas estáticas | 4 (CG001 ×2, CG002 ×2), las 4 de los ejemplos inseguros |
-| Tiempo total de la corrida | 58,6 s |
+| Tiempo total de la corrida | 49,3 s |
 
 ## Qué decir de los límites (obligatorio)
 
@@ -65,5 +65,5 @@ Su oráculo está en el comentario del archivo: 0 ≤ 5 ≤ 10, así que el resu
 
 Lo que se cumple: el pipeline completo es reproducible con un comando, el filtro rechaza lo
 que debe rechazar y las pruebas se ejecutan en copias temporales sin tocar `sciref`.
-Lo que falta: la integración final de la evaluación de mutantes en el pipeline (decisión
-pendiente del equipo) y la revisión de los PRs abiertos.
+Trabajo futuro: seguir alias de importación en CG002, ampliar el catálogo de mutantes y comparar más modelos
+con el mismo contrato.

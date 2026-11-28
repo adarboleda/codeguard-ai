@@ -7,6 +7,7 @@ nothing are INVALID and never count as detections.
 """
 
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from codeguard.adapters.mutation.applier import MutantSiteError, MutantSpec, mutant_workspace
@@ -20,6 +21,15 @@ class BaselineNotGreenError(CodeGuardError):
     """The unmutated package does not pass its tests, so mutant results would be meaningless."""
 
 
+@dataclass(frozen=True)
+class MutantEvaluation:
+    """A mutant's result plus the pytest run behind it (``None`` when nothing was run)."""
+
+    spec: MutantSpec
+    result: MutantResult
+    suite: SuiteResult | None = None
+
+
 def evaluate_mutants(
     specs: Iterable[MutantSpec],
     reference_dir: Path,
@@ -30,6 +40,22 @@ def evaluate_mutants(
     """Return one ``MutantResult`` per spec, in the order given.
 
     Raises ``BaselineNotGreenError`` before any mutant runs if the baseline is not green.
+    """
+    runs = evaluate_mutant_runs(specs, reference_dir, test_files, runner, output_dir)
+    return tuple(run.result for run in runs)
+
+
+def evaluate_mutant_runs(
+    specs: Iterable[MutantSpec],
+    reference_dir: Path,
+    test_files: Sequence[Path],
+    runner: SuiteRunner,
+    output_dir: Path,
+) -> tuple[MutantEvaluation, ...]:
+    """Like ``evaluate_mutants``, keeping each mutant's pytest run (exit code, failures).
+
+    The baseline is checked here, so every caller (``codeguard mutate`` or ``all``) gets the
+    same guarantee: no mutant is evaluated against a suite that already fails.
     """
     baseline = runner.run(test_files, reference_dir, output_dir / "baseline")
     if not baseline.is_green:
@@ -76,19 +102,21 @@ def _evaluate_one(
     test_files: Sequence[Path],
     runner: SuiteRunner,
     output_dir: Path,
-) -> MutantResult:
+) -> MutantEvaluation:
     if spec.equivalent:
-        return MutantResult(
+        equivalent = MutantResult(
             mutant_id=spec.id,
             status=MutantStatus.EQUIVALENT,
             detail="marcado como equivalente en el catálogo; no se ejecuta",
         )
+        return MutantEvaluation(spec, equivalent)
     try:
         with mutant_workspace(spec, reference_dir) as root:
-            result = runner.run(test_files, root, output_dir / spec.id)
+            suite = runner.run(test_files, root, output_dir / spec.id)
     except MutantSiteError as error:
-        return MutantResult(mutant_id=spec.id, status=MutantStatus.INVALID, detail=str(error))
-    return classify(spec.id, result)
+        invalid = MutantResult(mutant_id=spec.id, status=MutantStatus.INVALID, detail=str(error))
+        return MutantEvaluation(spec, invalid)
+    return MutantEvaluation(spec, classify(spec.id, suite), suite)
 
 
 def _invalid(mutant_id: str, detail: str, result: SuiteResult) -> MutantResult:

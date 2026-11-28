@@ -1,6 +1,6 @@
 # Mutación, seguridad y límites
 
-*Sección de Marcelo Acuña (CG-27). Cifras de la corrida `real-jueves-plantillas`, con plantillas y sin red;
+*Sección de Marcelo Acuña (CG-27). Cifras de la corrida `templates-01` (plantillas, sin red);
 los comandos están en [resultados-reales.md](../presentacion/resultados-reales.md). Las cifras de Groq vienen de
 [comparacion-plantillas-groq.md](comparacion-plantillas-groq.md).*
 
@@ -8,7 +8,9 @@ los comandos están en [resultados-reales.md](../presentacion/resultados-reales.
 
 El catálogo tiene 13 mutantes sobre las 6 funciones de `sciref`. Cada mutante se aplica en su propia copia
 temporal (un solo sitio, verificado) y se ejecuta la suite validada. La línea base debe estar en verde antes de
-mutar; si no lo está, no se evalúa ningún mutante.
+mutar; si no lo está, no se evalúa ningún mutante. Un mutante que rompe la importación de `sciref` o agota el
+tiempo se clasifica `INVALID` y nunca cuenta como detectado. Para cada mutante detectado, `mutants.json` guarda
+las pruebas que fallaron (`killed_by`).
 
 | Mutante | Función | Resultado (plantillas) |
 | --- | --- | --- |
@@ -30,8 +32,9 @@ Puntuación de mutación: **12 de 12 válidos (100 %)**. M03 es equivalente: con
 `lo`, así que ninguna prueba puede distinguirlo y no se cuenta en el denominador.
 
 Con Groq, la misma suite deja sobrevivir **M02 y M11**. Las pruebas de Groq pasan el filtro y ejecutan bien,
-pero no comprueban esos dos comportamientos. Esto muestra que la cobertura de líneas y ramas (98,1 % y 96,7 %
-con Groq) no basta para medir la calidad de las pruebas.
+pero no comprueban esos dos comportamientos. Lo muestra mejor la segunda corrida, `groq-02`: alcanza el 100 %
+de líneas y de ramas y aun así M02 y M11 siguen sin detectarse. La cobertura de líneas y ramas no basta para
+medir la calidad de las pruebas.
 
 ## 2. Seguridad: alertas estáticas
 
@@ -44,16 +47,16 @@ Las reglas CG001 (`eval`/`exec` con argumento no literal) y CG002 (`subprocess` 
 
 Contrastamos con Bandit 1.8.6 (ver [contraste-bandit.md](../contraste-bandit.md)). En los ejemplos inseguros
 coincide en las 4 líneas. En los seguros, Bandit da 2 falsos positivos de severidad media (`eval("1 + 1")` y
-`exec("VALUE = 42")`) y varias alertas leves de ruido. En el código del proyecto, Bandit da 6 alertas leves
-que no son riesgos reales.
+`exec("VALUE = 42")`) y 3 alertas leves de ruido. En el código del proyecto, Bandit da 6 alertas (5 leves y 1 de
+severidad media) que no son riesgos reales.
 
 ## 3. Límites
 
 - **Falsos negativos de CG002.** No seguimos alias ni importaciones directas: `from subprocess import run` con
   `shell=True`, `from os import system` e `import os as o` no se detectan. Bandit sí los detecta. Por eso
   CG001 y CG002 son un complemento y no reemplazan a un análisis más completo.
-- **Clasificación de mutantes en el pipeline.** La etapa de mutantes de `main` marca como KILLED las corridas
-  con errores de importación. Esto está abierto en CG-18 y no se corrige aquí.
+- **Mutantes equivalentes.** Se marcan a mano en el catálogo (M03). Un mutante equivalente que no esté
+  marcado se contaría como sobreviviente y bajaría la tasa sin que las pruebas tengan la culpa.
 - **Alcance.** Las reglas miran solo llamadas por nombre simple y solo el código que se les pasa. No hay
   análisis de flujo de datos ni de dependencias.
 - **Muestra.** Las cifras son de una corrida de 6 funciones y 13 mutantes. No generalizan a otros paquetes.

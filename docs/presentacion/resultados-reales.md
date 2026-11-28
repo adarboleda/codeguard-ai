@@ -1,10 +1,10 @@
-# Resultados reales: corrida `real-jueves-plantillas` (28/11/2026)
+# Resultados reales: corrida `templates-01`
 
-Corrida completa de `codeguard all` con plantillas, sin red ni clave de API, sobre `main` + CG-20.
+Corrida completa de `codeguard all` con plantillas, sin red ni clave de API, sobre `main`. Regenerada el 28/11/2026 con la etapa de mutantes ya integrada (CG-18).
 Comando:
 
 ```
-codeguard all --run-id real-jueves-plantillas --scan-target samples/security --out <carpeta>
+codeguard all --run-id templates-01 --scan-target samples/security --out <carpeta>
 ```
 
 Artefactos generados: `results.json`, `mutants.json` y `mutants.csv`, `findings.json` y `findings.csv`,
@@ -51,11 +51,15 @@ Hallazgos: 4. Coinciden con los 4 ejemplos inseguros; los 4 seguros no generan a
 
 ## Tiempos (segundos)
 
-generate 0,09 · validate 24,27 · run 4,86 · mutate 28,99 · scan 0,11 · report 0,27 · **total 58,58**
+generate 0,27 · validate 18,46 · run 2,77 · mutate 27,24 · scan 0,01 · report 0,60 · **total 49,35**
 
 ## Contraste con lo ya documentado
 
 Las cifras coinciden con `docs/informe/comparacion-plantillas-groq.md` y con la sección de
-`seccion-validacion-ejecucion-llm.md` para la corrida de plantillas (48 · 46 · 100 % · 12/13).
-Las corridas de Groq (`groq-01`, `groq-02`) no se volvieron a ejecutar: necesitan red y la clave de API.
-Sus cifras vienen de esos documentos del equipo y no de esta sesión.
+`seccion-validacion-ejecucion-llm.md` para la corrida de plantillas (48 · 46 · 100 % · 12/12 válidos, 13 en el
+catálogo). La generación es determinista, así que repetir el comando da las mismas propuestas, el mismo ledger y
+los mismos mutantes.
+
+Las corridas de Groq (`groq-01`, `groq-02`) no llaman a la API de nuevo: solo se volvió a ejecutar
+`codeguard mutate` sobre sus propuestas ya generadas (las respuestas están en `out/<corrida>/llm/`) y dio lo mismo (10/12, sobreviven
+M02 y M11).

@@ -39,10 +39,10 @@ def test_problem_rows_are_highlighted_and_healthy_rows_are_not(html: str) -> Non
 
     assert _row_tag(html, "SEED-SYNTAX-01") == bad  # rejected proposal
     assert _row_tag(html, "test_clamp_cl_02::") == bad  # failing test
-    assert _row_tag(html, "M02") == bad  # surviving mutant
+    assert _row_tag(html, "<code>M02</code>") == bad  # surviving mutant
     assert _row_tag(html, "tpl-clamp-cl_01") == "<tr>"
     assert _row_tag(html, "test_clamp_cl_01::") == "<tr>"
-    assert _row_tag(html, "M01") == "<tr>"
+    assert _row_tag(html, "<code>M01</code>") == "<tr>"
 
 
 def test_highlight_is_not_the_only_cue(html: str) -> None:
@@ -74,7 +74,7 @@ def test_target_column_shows_the_function_with_the_full_name_as_tooltip(html: st
 
 
 def test_timestamp_is_human_readable(html: str) -> None:
-    assert re.search(r"<strong>Generado:</strong> \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC", html)
+    assert re.search(r"<dt>Generado</dt><dd>\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC</dd>", html)
     assert "+00:00" not in html
 
 

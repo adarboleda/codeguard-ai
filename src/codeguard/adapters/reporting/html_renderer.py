@@ -14,6 +14,7 @@ from codeguard.adapters.execution.coverage import (
 )
 from codeguard.adapters.execution.junit import parse_junit
 from codeguard.adapters.ledger import LEDGER_FILE_NAME, JsonlLedger
+from codeguard.adapters.reporting.report_overview import build_overview
 from codeguard.domain.execution import ExecutionOutcome
 from codeguard.domain.ledger import LedgerSummary
 
@@ -63,6 +64,7 @@ class JinjaHtmlReportRenderer:
             "mutation": _load_mutation_context(run_dir / "mutants.json"),
             "static_analysis": _load_static_context(run_dir / "findings.json"),
         }
+        context["overview"] = build_overview(context)
         rendered = self._env.get_template(_TEMPLATE_NAME).render(**context)
         report_path = run_dir / REPORT_HTML_FILE_NAME
         report_path.write_text(rendered, encoding="utf-8")
@@ -225,6 +227,7 @@ def _load_mutation_context(path: Path) -> dict[str, object]:
         "valid_denominator": valid_denominator,
         "mutation_score_pct": score,
         "outcomes": outcomes,
+        "by_function": _group_by_function(outcomes),
     }
 
 
@@ -242,6 +245,8 @@ def _normalize_mutant(item: dict[str, object]) -> dict[str, object]:
         "timed_out": bool(item.get("timed_out", False)),
         "failed": failed if isinstance(failed, int) else 0,
         "duration_seconds": _float_or_zero(item.get("duration_seconds")),
+        "killed_by": _strings(item.get("killed_by")),
+        "detail": str(item.get("detail", "")),
     }
 
 
@@ -290,3 +295,17 @@ def _read_json(path: Path) -> object:
     except (OSError, json.JSONDecodeError):
         return None
     return data
+
+
+def _strings(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, str)]
+
+
+def _group_by_function(outcomes: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Mutants grouped by function, in order of first appearance (the mutant board)."""
+    groups: dict[str, list[dict[str, object]]] = {}
+    for outcome in outcomes:
+        groups.setdefault(str(outcome["function"]), []).append(outcome)
+    return [{"function": name, "mutants": items} for name, items in groups.items()]
