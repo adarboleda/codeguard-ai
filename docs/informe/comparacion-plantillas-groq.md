@@ -1,8 +1,8 @@
 # Comparación de fuentes de propuestas: Plantillas vs. Groq
 
-Mismas 6 funciones de `sciref` y los mismos 13 mutantes del catálogo. Corridas: `templates-01`, `groq-01`.
+*Sección de Abner Arboleda (CG-33). Mismas 6 funciones de `sciref` y los mismos 13 mutantes del catálogo. Corridas: `templates-01`, `groq-01`.*
 
-## Resumen
+## 1. Resumen
 
 | Indicador | Plantillas | Groq |
 | --- | --- | --- |
@@ -18,14 +18,14 @@ Mismas 6 funciones de `sciref` y los mismos 13 mutantes del catálogo. Corridas:
 | Mutantes equivalentes | M03 | M03 |
 | Mutantes inválidos | — | — |
 
-## Motivos de rechazo
+## 2. Motivos de rechazo
 
 | Motivo | Plantillas | Groq |
 | --- | --- | --- |
 | SYNTAX_ERROR | 1 | 0 |
 | TAUTOLOGICAL_ASSERTION | 1 | 0 |
 
-## Por función
+## 3. Por función
 
 | Función | Propuestas válidas · Plantillas | Propuestas válidas · Groq | Mutantes detectados · Plantillas | Mutantes detectados · Groq |
 | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Mismas 6 funciones de `sciref` y los mismos 13 mutantes del catálogo. Corridas:
 | `threshold_crossings` | 7/7 | 7/7 | 2/2 | 1/2 |
 | `validate_range` | 11/11 | 8/8 | 2/2 | 2/2 |
 
-## Mutante por mutante
+## 4. Mutante por mutante
 
 | Mutante | Función | Plantillas | Groq |
 | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ Mismas 6 funciones de `sciref` y los mismos 13 mutantes del catálogo. Corridas:
 | M12 | `validate_range` | KILLED | KILLED |
 | M13 | `validate_range` | KILLED | KILLED |
 
-## Modelo y configuración registrados
+## 5. Modelo y configuración registrados
 
 | Parámetro | Plantillas | Groq |
 | --- | --- | --- |
