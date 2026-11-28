@@ -66,7 +66,7 @@
     }
     .kpis {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
       gap: 0.75rem;
       margin-bottom: 1rem;
     }
@@ -97,7 +97,7 @@
       background: #f3f5f8;
       padding: 0.1rem 0.3rem;
       border-radius: 4px;
-      word-break: break-word;
+      overflow-wrap: anywhere;
     }
     .badge {
       display: inline-block;
@@ -113,6 +113,27 @@
     .badge-neutral { background: var(--neutral-bg); color: var(--neutral-fg); }
     .empty { color: var(--muted); font-style: italic; margin: 0.5rem 0; }
     .timings { margin-top: 0.75rem; font-size: 0.85rem; color: var(--muted); }
+    .note { color: var(--muted); font-size: 0.85rem; margin: 0.25rem 0 0; }
+    /* Las tablas anchas se desplazan dentro de su propio contenedor, no la página entera. */
+    .table-scroll { overflow-x: auto; margin-top: 0.5rem; }
+    .table-scroll table { margin-top: 0; min-width: 36rem; }
+    .nowrap, th { white-space: nowrap; }
+    .nowrap code { overflow-wrap: normal; }
+    td.detail { min-width: 12rem; overflow-wrap: anywhere; }
+    tr.row-bad td { background: #fff5f4; }
+    a:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 640px) {
+      body { padding: 1rem 0.75rem; }
+      header, section { padding: 1rem; margin-bottom: 1rem; }
+      h2 { font-size: 1.1rem; }
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      header, section { border: none; padding: 0; }
+      .table-scroll { overflow: visible; }
+      tr { break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -121,7 +142,7 @@
       <h1>CodeGuard AI — Reporte de Corrida</h1>
       <div class="meta">
         <span><strong>run_id:</strong> <code>{{ run_id }}</code></span>
-        <span><strong>Generado (UTC):</strong> {{ generated_at_utc }}</span>
+        <span><strong>Generado:</strong> {{ (generated_at_utc|string)[:16]|replace("T", " ") }} UTC</span>
         {% if run_config.available %}
         <span><strong>Semilla:</strong> {{ run_config.seed }}</span>
         {% if run_config.sciref_sha256_combined %}
@@ -164,25 +185,28 @@
         {% endfor %}
       </p>
       {% endif %}
-      <table>
+      <p class="note">Las propuestas rechazadas aparecen primero y resaltadas. «Objetivo» muestra la función; el nombre completo está en el tooltip.</p>
+      <div class="table-scroll" role="region" aria-label="Ledger de validación: todas las propuestas" tabindex="0">
+        <table>
         <thead>
           <tr>
-            <th>ID propuesta</th>
-            <th>Casos</th>
-            <th>Objetivo</th>
-            <th>Origen</th>
-            <th>Estado</th>
-            <th>Motivo</th>
-            <th>Detalle</th>
+            <th scope="col">ID propuesta</th>
+            <th scope="col">Casos</th>
+            <th scope="col">Objetivo</th>
+            <th scope="col">Origen</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Motivo</th>
+            <th scope="col">Detalle</th>
           </tr>
         </thead>
         <tbody>
-          {% for entry in ledger.entries %}
-          <tr>
-            <td><code>{{ entry.proposal_id }}</code></td>
-            <td>{{ entry.case_ids|join(", ") or "—" }}</td>
-            <td><code>{{ entry.target }}</code></td>
-            <td>{{ entry.source }}</td>
+          {% set ledger_rows = (ledger.entries|rejectattr("status", "equalto", "valid")|list) + (ledger.entries|selectattr("status", "equalto", "valid")|list) %}
+          {% for entry in ledger_rows %}
+          <tr{% if entry.status != "valid" %} class="row-bad"{% endif %}>
+            <td class="nowrap"><code>{{ entry.proposal_id }}</code></td>
+            <td class="nowrap">{{ entry.case_ids|join(", ") or "—" }}</td>
+            <td class="nowrap"><code title="{{ entry.target }}">{{ entry.target.rsplit(".", 1)[-1] }}</code></td>
+            <td class="nowrap">{{ entry.source }}</td>
             <td>
               {% if entry.status == "valid" %}
               <span class="badge badge-ok">valid</span>
@@ -190,12 +214,13 @@
               <span class="badge badge-bad">rejected</span>
               {% endif %}
             </td>
-            <td>{{ entry.reason or "—" }}</td>
-            <td>{{ entry.detail or "—" }}</td>
+            <td class="nowrap">{{ entry.reason or "—" }}</td>
+            <td class="detail">{{ entry.detail or "—" }}</td>
           </tr>
           {% endfor %}
         </tbody>
-      </table>
+        </table>
+      </div>
       {% else %}
       <p class="empty">No se encontró <code>ledger.jsonl</code> para esta corrida.</p>
       {% endif %}
@@ -209,19 +234,21 @@
         <div class="kpi"><div class="label">Errores</div><div class="value">{{ execution.errors }}</div></div>
         <div class="kpi"><div class="label">Omitidas</div><div class="value">{{ execution.skipped }}</div></div>
       </div>
-      <table>
+      <div class="table-scroll" role="region" aria-label="Resultados de ejecución por prueba" tabindex="0">
+        <table>
         <thead>
           <tr>
-            <th>Prueba</th>
-            <th>Resultado</th>
-            <th>Duración (s)</th>
-            <th>Mensaje</th>
+            <th scope="col">Prueba</th>
+            <th scope="col">Resultado</th>
+            <th scope="col">Duración (s)</th>
+            <th scope="col">Mensaje</th>
           </tr>
         </thead>
         <tbody>
-          {% for test in execution.tests %}
-          <tr>
-            <td><code>{{ test.node_id }}</code></td>
+          {% set test_rows = (execution.tests|rejectattr("outcome", "equalto", "passed")|list) + (execution.tests|selectattr("outcome", "equalto", "passed")|list) %}
+          {% for test in test_rows %}
+          <tr{% if test.outcome not in ("passed", "skipped") %} class="row-bad"{% endif %}>
+            <td class="nowrap"><code>{{ test.node_id }}</code></td>
             <td>
               {% if test.outcome == "passed" %}
               <span class="badge badge-ok">passed</span>
@@ -236,7 +263,8 @@
           </tr>
           {% endfor %}
         </tbody>
-      </table>
+        </table>
+      </div>
       {% else %}
       <p class="empty">No se encontró <code>junit.xml</code> para esta corrida.</p>
       {% endif %}
@@ -255,15 +283,16 @@
       <p>Reporte detallado de cobertura: <a href="coverage_html/index.html">coverage_html/index.html</a></p>
       {% endif %}
       {% if coverage.modules %}
-      <table>
+      <div class="table-scroll" role="region" aria-label="Cobertura por módulo de sciref" tabindex="0">
+        <table>
         <thead>
           <tr>
-            <th>Módulo</th>
-            <th>Líneas cubiertas</th>
-            <th>% Líneas</th>
-            <th>Ramas cubiertas</th>
-            <th>% Ramas</th>
-            <th>Líneas faltantes</th>
+            <th scope="col">Módulo</th>
+            <th scope="col">Líneas cubiertas</th>
+            <th scope="col">% Líneas</th>
+            <th scope="col">Ramas cubiertas</th>
+            <th scope="col">% Ramas</th>
+            <th scope="col">Líneas faltantes</th>
           </tr>
         </thead>
         <tbody>
@@ -278,7 +307,8 @@
           </tr>
           {% endfor %}
         </tbody>
-      </table>
+        </table>
+      </div>
       {% endif %}
       {% else %}
       <p class="empty">No se encontró <code>coverage.json</code> para esta corrida.</p>
@@ -301,21 +331,22 @@
         Denominador explícito: <code>{{ mutation.killed }} / {{ mutation.valid_denominator }}</code>
         (excluye {{ mutation.equivalent }} equivalente(s) y {{ mutation.invalid }} inválido(s)).
       </p>
-      <table>
+      <div class="table-scroll" role="region" aria-label="Resultado de cada mutante" tabindex="0">
+        <table>
         <thead>
           <tr>
-            <th>Mutante</th>
-            <th>Función</th>
-            <th>Estado</th>
-            <th>Exit code</th>
-            <th>Timeout</th>
-            <th>Fallos</th>
-            <th>Duración (s)</th>
+            <th scope="col">Mutante</th>
+            <th scope="col">Función</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Exit code</th>
+            <th scope="col">Timeout</th>
+            <th scope="col">Fallos</th>
+            <th scope="col">Duración (s)</th>
           </tr>
         </thead>
         <tbody>
           {% for item in mutation.outcomes %}
-          <tr>
+          <tr{% if item.status == "SURVIVED" %} class="row-bad"{% endif %}>
             <td><code>{{ item.mutant_id }}</code></td>
             <td><code>{{ item.function }}</code></td>
             <td>
@@ -336,7 +367,8 @@
           </tr>
           {% endfor %}
         </tbody>
-      </table>
+        </table>
+      </div>
       {% else %}
       <p class="empty">No se encontró <code>mutants.json</code> para esta corrida.</p>
       {% endif %}
@@ -352,21 +384,22 @@
         {% endfor %}
       </div>
       {% if static_analysis.findings %}
-      <table>
+      <div class="table-scroll" role="region" aria-label="Hallazgos del análisis estático" tabindex="0">
+        <table>
         <thead>
           <tr>
-            <th>Regla</th>
-            <th>Severidad</th>
-            <th>Ubicación</th>
-            <th>Fragmento</th>
-            <th>Mensaje</th>
-            <th>Recomendación</th>
+            <th scope="col">Regla</th>
+            <th scope="col">Severidad</th>
+            <th scope="col">Ubicación</th>
+            <th scope="col">Fragmento</th>
+            <th scope="col">Mensaje</th>
+            <th scope="col">Recomendación</th>
           </tr>
         </thead>
         <tbody>
           {% for finding in static_analysis.findings %}
           <tr>
-            <td><code>{{ finding.rule_id }}</code></td>
+            <td class="nowrap"><code>{{ finding.rule_id }}</code></td>
             <td>
               {% if finding.severity == "HIGH" %}
               <span class="badge badge-bad">{{ finding.severity }}</span>
@@ -376,14 +409,15 @@
               <span class="badge badge-neutral">{{ finding.severity }}</span>
               {% endif %}
             </td>
-            <td><code>{{ finding.file_path }}:{{ finding.line }}:{{ finding.column }}</code></td>
+            <td class="nowrap"><code>{{ finding.file_path }}:{{ finding.line }}:{{ finding.column }}</code></td>
             <td><code>{{ finding.snippet }}</code></td>
             <td>{{ finding.message }}</td>
             <td>{{ finding.recommendation }}</td>
           </tr>
           {% endfor %}
         </tbody>
-      </table>
+        </table>
+      </div>
       {% else %}
       <p class="empty">El análisis estático no reportó hallazgos en esta corrida.</p>
       {% endif %}
