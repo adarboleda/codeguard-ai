@@ -7,7 +7,7 @@ métricas y límites**, y el domingo 29/11 explica en 3 minutos un módulo que *
 
 | Tiempo | Qué se muestra | Cifra o frase para decir |
 | --- | --- | --- |
-| 0:00 a 1:00 | Mutante **detectado**: `M04` de `clamp` (devuelve `lo` en vez de `hi` cuando x > hi; `clamp(15, 0, 10)` da 0 en vez de 10) | 12 de 12 válidos detectados; el nombre de la prueba que lo mata está en `junit.xml` de `out/<run>/mutants/M04/` (verificarlo antes de la demo) |
+| 0:00 a 1:00 | Mutante **detectado**: `M04` de `clamp` (devuelve `lo` en vez de `hi` cuando x > hi; `clamp(15, 0, 10)` da 0 en vez de 10) | 12 de 12 válidos detectados. Lo mata `tests/test_clamp_cl_03.py::test_clamp_cl_03` (caso CL-03: x = 15 > hi = 10, el original da 10 y el mutante da 0). Verificado en la clona limpia del 28/11 |
 | 1:00 a 2:00 | Mutante **no detectado**: `M02` de `weighted_mean` con Groq (omite validar pesos negativos) | Con Groq sobreviven M02 y M11; con plantillas, ninguno |
 | 2:00 a 3:00 | Alertas estáticas: `findings.csv` con 4 de 4 ejemplos inseguros y 0 en los seguros | CG001 y CG002, con su línea y fragmento |
 | 3:00 a 4:00 | Métricas: `results.json` con el denominador explícito | 12 de 12 válidos; M03 equivalente, fuera del denominador |

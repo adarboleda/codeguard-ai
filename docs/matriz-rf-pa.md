@@ -10,7 +10,7 @@ resumen a partir del backlog (sección 5.1 del plan) y del calendario (sección 
 **(confirmar)** deben revisarse contra la guía antes de la entrega.
 
 **Evidencia de corrida:** los artefactos `out/<run_id>/` no se versionan (`.gitignore`). La corrida de respaldo es
-`real-jueves-plantillas` (28/11/2026). Se reproduce con:
+`templates-01` (28/11/2026), con las mismas cifras que el ensayo en limpio de ese día. Se reproduce con:
 
 ```
 codeguard all --run-id demo --scan-target samples/security
@@ -24,10 +24,10 @@ codeguard all --run-id demo --scan-target samples/security
 | RF 02 | Generación de propuestas | CG-07, CG-08 | #46, #47, #48 | 48 propuestas (46 plantillas + 2 semillas) | ✅ |
 | RF 03 | Validación de propuestas | CG-09, CG-10, CG-11, CG-12 | #42, #44, #45, #59 | `ledger.jsonl`: 46 válidas, 2 rechazadas (`SYNTAX_ERROR`, `TAUTOLOGICAL_ASSERTION`) | ✅ |
 | RF 04 | Ejecución y cobertura | CG-16, CG-17 | #53, #56, #57 | `junit.xml`: 46/46; cobertura 100 % líneas y ramas | ✅ |
-| RF 05 | Mutación | CG-13, CG-14, CG-18 | #49, #50, #54, #67 | `mutants.csv`: 12 KILLED, 1 EQUIVALENT (M03) | ⚠️ CG-18: el evaluador (#67) no está integrado; la etapa de `main` sigue en uso (decisión pendiente) |
+| RF 05 | Mutación | CG-13, CG-14, CG-18 | #49, #50, #54, #67, #72 | `mutants.csv`: 12 KILLED, 1 EQUIVALENT (M03); `killed_by` por mutante | ✅ |
 | RF 06 | Alertas estáticas | CG-15, CG-19 | #51, #66 | `findings.csv`: 4 de 4 ejemplos inseguros | ✅ |
 | RF 07 | CLI, reportes y exportación | CG-20, CG-21, CG-22, CG-23 | #54, #55, #60, #65 | `results.json`, `report.html`, `mutants.csv`, `findings.csv`, `ledger.csv` | ✅ |
-| RF 08 | Repositorio, CI, secretos y endurecimiento | CG-01, CG-02, CG-24, CG-32 | #36, #56, #61 | CI en Ubuntu y Windows; gitleaks; `uv.lock`; `run_config.json` | ⚠️ falta CG-29 (ensayo en limpio) |
+| RF 08 | Repositorio, CI, secretos y endurecimiento | CG-01, CG-02, CG-24, CG-32 | #36, #56, #61 | CI en Ubuntu y Windows; gitleaks; `uv.lock`; `run_config.json` | ⚠️ falta el ensayo con una persona distinta (CG-29) |
 
 ## Pruebas de aceptación
 
@@ -38,14 +38,13 @@ codeguard all --run-id demo --scan-target samples/security
 | PA 03 | Filtro: sintaxis, aserciones y semillas | CG-08, CG-09, CG-11 | #42, #45, #47, #59 | 2 semillas rechazadas por el motivo correcto | ✅ |
 | PA 04 | Ejecución en subproceso con timeout | CG-16 | #53, #56 | `junit.xml` con tiempos por prueba | ✅ |
 | PA 05 | Cobertura de líneas y ramas de `sciref` | CG-17 | #57 | `coverage.json`: 100 % y 100 % | ✅ |
-| PA 06 | Clasificación de mutantes con línea base verde | CG-18 | #67 | `mutants.csv` con estado por mutante | ⚠️ depende de la decisión sobre la etapa de mutantes (CG-18) |
+| PA 06 | Clasificación de mutantes con línea base verde | CG-18 | #67, #72 | `mutants.csv` con estado por mutante; errores de importación y timeouts como `INVALID` | ✅ |
 | PA 07 | Tasa de detección con denominador explícito y sobrevivientes | CG-18, CG-19 | #62, #67 | `results.json`: `valid_denominator` 12; sobrevivientes con Groq: M02 y M11 | ⚠️ **(confirmar)** la definición exacta en la guía |
 | PA 08 | Reglas estáticas `CG001` y `CG002` | CG-15, CG-19 | #51, #66 | `findings.csv`: 4 alertas, 0 en ejemplos seguros | ✅ |
 | PA 09 | Aislamiento y seguridad: copias temporales, hash, sin secretos | CG-14, CG-24, CG-32 | #36, #50, #56, #61 | Hash de `sciref` igual antes y después; gitleaks en CI | ✅ |
-| PA 10 | Reproducibilidad: un comando, CI y configuración registrada | CG-02, CG-23, CG-26, CG-29 | #36, #54 | `run_config.json`; CI en verde; CG-29 pendiente | ⚠️ falta README final (CG-26, Christian) y ensayo en limpio (CG-29) |
+| PA 10 | Reproducibilidad: un comando, CI y configuración registrada | CG-02, CG-23, CG-26, CG-29 | #36, #54, #73, #75 | README con los pasos (#75); `run_config.json`; CI en verde; ensayo simulado en clona limpia sin `.env`: 46/46, 100 %, 12/12 | ⚠️ falta el ensayo con una persona distinta (CG-29) |
 
 ## Pendientes para cerrar la matriz
 
-1. **PA 06 y RF 05:** decidir si el evaluador de CG-18 (#67) reemplaza la etapa de mutantes de `main`.
-2. **PA 07:** confirmar la definición exacta contra la guía del curso.
-3. **PA 10 y RF 08:** README final (CG-26) y ensayo de reproducción en limpio (CG-29).
+1. **PA 07:** confirmar la definición exacta contra la guía del curso.
+2. **PA 10 y RF 08:** ensayo de reproducción con una persona distinta del autor del README (CG-29).
