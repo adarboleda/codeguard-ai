@@ -57,3 +57,12 @@ que no son riesgos reales.
 - **Alcance.** Las reglas miran solo llamadas por nombre simple y solo el código que se les pasa. No hay
   análisis de flujo de datos ni de dependencias.
 - **Muestra.** Las cifras son de una corrida de 6 funciones y 13 mutantes. No generalizan a otros paquetes.
+
+## 4. Cómo reproducir las cifras
+
+```
+codeguard all --run-id demo --scan-target samples/security
+```
+
+Los artefactos quedan en `out/demo/`: `mutants.csv`, `findings.csv` y `results.json`. La corrida no necesita red
+ni clave de API, porque usa plantillas.
