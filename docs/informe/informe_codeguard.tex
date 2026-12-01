@@ -1,0 +1,482 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---------- Paquetes ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{times}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
+\usepackage[authoryear,round]{natbib}
+\usepackage{hyperref}
+\usepackage{url}
+\urlstyle{same} % enlaces y rutas (\path, \url) en la misma tipografía del texto
+
+% Interlineado: la plantilla usa 1,5 (\onehalfspacing). Aquí se usa 1,1 y márgenes de 2,2 cm
+% para que el cuerpo (Introducción a Recomendaciones) quepa en 4 a 6 páginas. La captura del
+% reporte HTML está en el Anexo B. Si aún pasa de 6, reducir \setstretch a 1.05.
+\setstretch{1.1}
+\setlist{itemsep=1pt, topsep=3pt, parsep=0pt}
+\setlength{\parindent}{1.27cm}
+\setlength{\emergencystretch}{3em}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black}
+
+% ---------- Estilo de código ----------
+\lstset{literate=
+  {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+  {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+  {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1
+  {¿}{{\textquestiondown}}1 {¡}{{\textexclamdown}}1
+  {--}{{\mbox{-}\mbox{-}}}2
+}
+
+\lstdefinestyle{consola}{
+  basicstyle=\rmfamily\small,
+  backgroundcolor=\color{gray!10},
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+\lstset{style=consola}
+\renewcommand{\lstlistingname}{Código}
+
+% \code{texto}: identificadores con guiones bajos, en la misma tipografía del texto (Times).
+% No escribir dos guiones seguidos dentro de \code (se fusionarían en un guion largo); no usar en \caption ni en títulos.
+\newcommand{\code}[1]{\detokenize{#1}}
+
+% ---------- Figuras ----------
+% \figura{ruta}{descripcion}: inserta la imagen si existe; si no, un recuadro que indica qué captura colocar.
+\newcommand{\marcador}[1]{%
+  \fbox{\parbox[c][6cm][c]{0.85\textwidth}{\centering\small\textit{Insertar captura: #1}}}%
+}
+\newcommand{\figura}[2]{%
+  \IfFileExists{#1}{\includegraphics[width=0.85\textwidth,height=0.4\textheight,keepaspectratio]{#1}}{\marcador{#2}}%
+}
+% \figuraw: igual, pero a todo el ancho del texto (capturas de terminal del anexo)
+\newcommand{\figuraw}[2]{%
+  \IfFileExists{#1}{\includegraphics[width=\textwidth,height=0.32\textheight,keepaspectratio]{#1}}{\marcador{#2}}%
+}
+
+\captionsetup{labelfont=bf, labelsep=period, justification=centering}
+\addto\captionsspanish{\renewcommand{\figurename}{Figura}}
+
+% ---------- Diagrama de flujo ----------
+\tikzset{
+  proceso/.style={rectangle, draw, text width=3.7cm, align=center, minimum height=1.1cm, font=\small},
+  flecha/.style={-{Stealth[length=2mm]}, thick}
+}
+
+\begin{document}
+
+% ---------- Portada ----------
+\begin{titlepage}
+    \centering
+    \vfill
+    \IfFileExists{logo-espe.png}{\includegraphics[width=0.7\textwidth]{logo-espe.png}\par}{}
+    \vspace{0.8cm}
+    {\Large \bfseries Universidad de las Fuerzas Armadas ESPE \par}
+    \vspace{0.25cm}
+    {\large Sede Sangolquí \par}
+    \vspace{0.6cm}
+    {\large \textbf{Carrera:} Ingeniería de Software \par}
+    \vspace{0.25cm}
+    \vspace{0.6cm}
+    {\Large \bfseries Proyecto 01: CodeGuard AI -- Asistente de generación y validación de pruebas para software científico en Python \par}
+    \vspace{0.6cm}
+    {\large \textbf{Integrantes:} \par}
+    \vspace{0.2cm}
+    {\large
+    Marcelo Acuña \par
+    Abner Arboleda \par
+    Christian Bonifaz \par
+    }
+    \vspace{0.5cm}
+    \vspace{0.8cm}
+    \vspace{0.4cm}
+    {\large Sangolquí, 1 de diciembre de 2026 \par}
+    \vfill
+\end{titlepage}
+\tableofcontents
+\newpage
+
+% ---------- 1. Introducción ----------
+\section{Introducción}
+
+Una suite de pruebas que se ejecuta sin errores no demuestra que sirva para encontrar defectos y en software científico esto es más grave, porque un resultado numérico incorrecto puede pasar inadvertido. Cuando las pruebas se generan de forma automática, ya sea con plantillas o con un modelo de lenguaje, aparecen tres riesgos: oráculos circulares que copian el comportamiento del código en lugar de su contrato, candidatos defectuosos descartados en silencio que inflan la tasa de validez, y una cobertura de líneas alta con pruebas que no detectan nada \citep{demillo1978, jia2011}.
+
+Este informe documenta \textbf{CodeGuard AI}, una herramienta de línea de comandos en Python que genera pruebas \code{pytest} desde contratos escritos a mano, las filtra con reglas explícitas, las ejecuta en copias temporales, mide cobertura de líneas y ramas, comprueba si detectan defectos introducidos a propósito (mutantes) y señala dos patrones de riesgo de seguridad mediante análisis estático. El caso de estudio es el paquete \code{sciref}, con 6 funciones en 3 módulos: \code{weighted_mean}, \code{clamp} y \code{normalize_minmax} (numérico), \code{moving_average} y \code{threshold_crossings} (señales) y \code{validate_range} (validación).
+
+% ---------- 2. Objetivos ----------
+\section{Objetivos}
+
+\subsection{Objetivo general}
+
+Desarrollar una herramienta académica que genere pruebas unitarias para funciones Python y compruebe, con fallos controlados, si esas pruebas detectan errores, para distinguir una suite que solo se ejecuta de otra que revela defectos.
+
+\subsection{Objetivos específicos}
+
+\begin{itemize}[leftmargin=1.5cm]
+  \item Generar al menos 18 pruebas desde contratos estructurados y filtrarlas conservando cada rechazo con su motivo.
+  \item Medir validez, cobertura de líneas y de ramas, y la detección de al menos 12 mutantes sobre copias temporales.
+  \item Señalar al menos dos patrones inseguros de Python con ejemplos positivos y negativos, y dejar todo reproducible.
+\end{itemize}
+
+% ---------- 3. Relación con software científico ----------
+\section{Relación con el software científico y trabajos relacionados}
+
+La relación de CodeGuard AI con el CERN y la HEP Software Foundation (HSF) es una \textbf{inspiración técnica sustentada en fuentes públicas}; no es una colaboración oficial ni cuenta con su aval, y la herramienta no reproduce GitLab SAST, los sistemas de integración del CERN ni un auditor certificado.
+
+\begin{enumerate}[leftmargin=1.5cm]
+  \item El equipo de seguridad informática del CERN describió el uso de las herramientas de GitLab para el análisis estático de seguridad y la detección de secretos \citep{cernsalmonella}. Inspira las reglas CG001 y CG002 (Tabla~\ref{tab:ids}) y la búsqueda de secretos con \textit{gitleaks} en la integración continua.
+  \item La HSF ofrece formación en pruebas unitarias con \code{pytest} para quien desarrolla software de física de altas energías \citep{hsfpytest}. De ahí proviene la estandarización sobre \code{pytest}, con informe JUnit XML y cobertura con \code{pytest-cov} \citep{pytest, pytestcov, coveragebranch}.
+  \item \citet{demillo1978} propusieron evaluar un conjunto de pruebas introduciendo pequeños defectos en el programa, y \citet{jia2011} resumen el desarrollo de esa técnica, el cual es el fundamento del catálogo de mutantes, incluido el tratamiento aparte de los mutantes equivalentes.
+  \item Bandit analiza patrones de riesgo en Python y cataloga sus reglas \citep{bandit}, este se usa como referencia de contraste, no como dependencia y las alertas son indicios para revisión humana y no cubren el \textit{OWASP Top 10} \citep{owasp2025}.
+\end{enumerate}
+
+El proyecto adopta cuatro principios de ese ecosistema: reproducibilidad (dependencias fijas en \code{uv.lock}, semilla 42 y versiones registradas), estandarización sobre \code{pytest}, inmutabilidad del código de referencia y trazabilidad desde el contrato hasta el resultado.
+
+% ---------- 4. Metodología ----------
+\section{Metodología}
+
+\subsection{Contratos y oráculo}
+
+El caso de estudio se describe en \code{specs/contracts.yaml}: 46 casos repartidos en 15 normales, 18 de frontera y 13 inválidos. Los valores esperados se calcularon a mano, nunca llamando a la función verificada, para evitar el oráculo circular: quien implementó \code{sciref} no escribió los esperados; otra persona calculó 44 de los 46 casos y una tercera los recalculó y añadió los 2 restantes (\code{TC-07} y \code{VR-11}). Al cargar, un esquema Pydantic y \code{inspect.signature} comprueban que cada caso encaje con la firma real. \code{threshold_crossings} no tiene caso inválido porque su contrato no define excepciones: las series de 0 o 1 elemento devuelven una lista vacía y son casos frontera.
+
+\subsection{Convención de identificadores}
+
+En la Tabla~\ref{tab:ids}, cada caso del contrato lleva el prefijo de su función y un número, cada mutante se identifica de M01 a M13 y cada regla estática como CG001 o CG002.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Identificadores usados en el informe.}
+\label{tab:ids}
+\begin{tabular}{|p{3.9cm}|p{6.1cm}|p{5.6cm}|}
+\hline
+\textbf{Identificador} & \textbf{Qué identifica} & \textbf{Detalle} \\ \hline
+WM-01 a WM-08 & \code{weighted_mean} (WM, \textit{weighted mean}) & 2 normales, 2 frontera, 4 inválidos \\ \hline
+CL-01 a CL-07 & \code{clamp} (CL) & 3 normales, 3 frontera, 1 inválido \\ \hline
+NM-01 a NM-06 & \code{normalize_minmax} (NM) & 3 normales, 2 frontera, 1 inválido \\ \hline
+MA-01 a MA-07 & \code{moving_average} (MA) & 2 normales, 2 frontera, 3 inválidos \\ \hline
+TC-01 a TC-07 & \code{threshold_crossings} (TC) & 2 normales, 5 frontera, 0 inválidos \\ \hline
+VR-01 a VR-11 & \code{validate_range} (VR) & 3 normales, 4 frontera, 4 inválidos \\ \hline
+M01 a M13 & Mutantes: defectos introducidos a propósito en \code{sciref} & M03 es equivalente; quedan 12 válidos \\ \hline
+CG001, CG002 & Reglas estáticas (CG, de CodeGuard) & \code{eval} o \code{exec} no literal; \code{shell=True} u \code{os.system} \\ \hline
+SEED-SYNTAX-01, SEED-TAUTOLOGY-01 & Semillas defectuosas añadidas a la generación & Rechazadas con \code{SYNTAX_ERROR} y \code{TAUTOLOGICAL_ASSERTION} \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Pipeline}
+
+La Figura~\ref{fig:pipeline} muestra las seis etapas, desacopladas y comunicadas por artefactos en \code{out/<run_id>/}. El código sigue una arquitectura de puertos y adaptadores, en donde el dominio no depende de nada, los puertos son contratos \code{Protocol} y los adaptadores implementan YAML, plantillas Jinja2, reglas AST, subprocesos, cobertura y HTML. El origen de las propuestas usa el patrón \textit{Strategy} y el filtro, \textit{Chain of Responsibility} \citep{gamma1994, martin2017}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[proceso] (gen) {\textbf{1. generate}\\ contratos $\rightarrow$ 48 propuestas};
+  \node[proceso, right=0.8cm of gen] (val) {\textbf{2. validate}\\ 6 reglas $\rightarrow$ ledger};
+  \node[proceso, right=0.8cm of val] (run) {\textbf{3. run}\\ pytest y cobertura};
+  \node[proceso, below=0.9cm of gen] (mut) {\textbf{4. mutate}\\ 13 mutantes en copias};
+  \node[proceso, right=0.8cm of mut] (scan) {\textbf{5. scan}\\ reglas CG001 y CG002};
+  \node[proceso, right=0.8cm of scan] (rep) {\textbf{6. report}\\ JSON, CSV y HTML};
+  \draw[flecha] (gen) -- (val);
+  \draw[flecha] (val) -- (run);
+  \draw[flecha] (run.south) -- ++(0,-0.55) -| (mut.north);
+  \draw[flecha] (mut) -- (scan);
+  \draw[flecha] (scan) -- (rep);
+\end{tikzpicture}
+\caption{Etapas del pipeline de CodeGuard AI.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Generación y filtro de validez}
+
+Cada caso del contrato selecciona una de cuatro plantillas Jinja2 (igualdad exacta, frontera, comparación con \code{pytest.approx} y excepciones con \code{pytest.raises}), de modo que los archivos se reconstruyen sin copiar y pegar (Figura~\ref{fig:cap-prueba}), además se añaden dos semillas defectuosas a propósito, una con sintaxis rota y otra con \code{assert True}. Con plantillas, toda corrida produce 48 propuestas, y ninguna se descarta en silencio, \code{ledger.jsonl} guarda fuente, estado, motivo y SHA-256 del código. La Tabla~\ref{tab:reglas} resume las seis reglas; la primera que falla fija el motivo (Figura~\ref{fig:cap-ledger}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Cadena de reglas de validación.}
+\label{tab:reglas}
+\begin{tabular}{|c|p{2.8cm}|p{4.3cm}|p{5.4cm}|}
+\hline
+\textbf{N.º} & \textbf{Regla} & \textbf{Rechaza si\ldots} & \textbf{Motivo} \\ \hline
+1 & Error de generación & la llamada al modelo falló & \code{GENERATION_ERROR} \\ \hline
+2 & Sintaxis & no pasa \code{ast.parse} ni \code{compile} & \code{SYNTAX_ERROR} \\ \hline
+3 & Importación & no se importa en un subproceso con tiempo límite & \code{IMPORT_ERROR} \\ \hline
+4 & Correspondencia & no llama a la función objetivo con argumentos válidos & \code{TARGET_NOT_CALLED},\newline \code{INVALID_SIGNATURE} \\ \hline
+5 & Aserciones útiles & no verifica el resultado (\code{assert True}) & \code{NO_ASSERTION},\newline \code{TAUTOLOGICAL_ASSERTION} \\ \hline
+6 & Valores esperados & (solo modelo) falla sobre el código original & \code{WRONG_EXPECTATION} \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Ejecución, mutación y alertas estáticas}
+
+Solo las propuestas válidas llegan a \code{pytest}. Se copian con el paquete a una carpeta temporal y se ejecutan en un subproceso con límite de 60 s; la cobertura de líneas y de ramas se mide por separado y solo sobre \code{sciref}. El SHA-256 de \code{reference/sciref} se verifica antes y después de cada etapa protegida.
+
+El catálogo tiene 13 mutantes que cubren las cuatro familias de la guía (condición lógica, frontera o índice, cálculo numérico y excepción o validación), con identificador, operación modificada y entrada testigo, donde cada mutante se aplica en su propia copia. La línea base debe estar en verde; un error de importación o un tiempo agotado se clasifica \code{INVALID} y nunca cuenta como detección, M03 es equivalente (con \code{x == lo} ambos caminos devuelven \code{lo}), se marca a mano y queda fuera del denominador. Se eligió un catálogo propio y no \textit{mutmut}, que puede requerir WSL en Windows \citep{mutmut}.
+
+Las reglas CG001 (\code{eval} y \code{exec} con argumento no literal) y CG002 (\code{subprocess} con \code{shell=True} y \code{os.system}) se implementan con el módulo \code{ast} \citep{pyast} y se prueban sobre ejemplos sintéticos inseguros y seguros. Cada alerta registra archivo, línea, regla, severidad, fragmento y recomendación.
+
+% ---------- 5. Resultados y métricas ----------
+\section{Resultados y métricas}
+
+La Tabla~\ref{tab:metricas} compara cada indicador con la meta de la guía. Las cifras son de la corrida de respaldo con plantillas (sin red); \code{out/<run_id>/report.html} las reúne y separa las pruebas funcionales de las alertas estáticas (Figura~\ref{fig:reporte}). El Anexo B reúne las capturas de cada etapa (Figuras~\ref{fig:cap-contrato}, \ref{fig:cap-cobertura}, \ref{fig:cap-mutantes}, \ref{fig:cap-repmut}, \ref{fig:cap-alertas}, \ref{fig:cap-repalert} y \ref{fig:cap-calidad}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Indicadores de calidad frente a las metas de la guía.}
+\label{tab:metricas}
+\begin{tabular}{|p{3.4cm}|p{3.4cm}|p{7.4cm}|}
+\hline
+\textbf{Indicador} & \textbf{Meta} & \textbf{Resultado} \\ \hline
+Validez de propuestas & $\geq$ 85 \% & 95,8 \% (46 de 48); 100 \% sin las 2 semillas \\ \hline
+Cobertura de líneas & $\geq$ 70 \% & 100 \% (54 sentencias de \code{sciref}) \\ \hline
+Cobertura de ramas & $\geq$ 70 \% & 100 \% (30 ramas) \\ \hline
+Pruebas ejecutadas & --- & 46 de 46 aprobadas \\ \hline
+Mutantes detectados & $\geq$ 12 evaluados; objetivo 8 & 12 de 12 válidos (100 \%); M03 equivalente aparte \\ \hline
+Alertas estáticas & 2 patrones, con positivos y negativos & 4 de 4 ejemplos inseguros señalados; 0 en los 4 seguros \\ \hline
+Tiempo por fase & registrar condiciones & 49,3 s en la corrida de respaldo; 127,3 s el 29/11 en Windows 11 (validar 87,2; mutar 32,6; ejecutar 6,9; generar 0,4; reporte 0,3) \\ \hline
+\end{tabular}
+\end{table}
+
+Un ejemplo de fallo deliberado detectado: M04 cambia \code{return float(hi)} por \code{return float(lo)} en \code{clamp}. Con la entrada testigo \code{x=15, lo=0, hi=10}, el original devuelve 10,0 y el mutante 0,0; la prueba \code{test_clamp_cl_03} pasa sobre la versión base y falla sobre el mutante (Figura~\ref{fig:cap-m04}).
+
+\subsection{Extensión opcional con un modelo de lenguaje}
+
+\code{GroqProposalSource} implementa el mismo puerto que las plantillas, de modo que sus pruebas pasan por el mismo filtro, ejecutor y mutantes. Se usó \code{openai/gpt-oss-120b} con temperatura 0 y una llamada por función \citep{groqdocs}. El \textit{prompt} lleva la firma, el docstring y el contrato, nunca el código ni los valores esperados, y cada respuesta cruda se guarda con modelo, fecha y tokens para poder repetirla con \mbox{-}\mbox{-}\code{replay} sin clave ni red (Figura~\ref{fig:cap-replay}). La Tabla~\ref{tab:groq} compara ambas fuentes sobre las mismas funciones y mutantes.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Plantillas frente a Groq (corrida groq-01).}
+\label{tab:groq}
+\begin{tabular}{|p{5.4cm}|p{4.2cm}|p{4.2cm}|}
+\hline
+\textbf{Indicador} & \textbf{Plantillas} & \textbf{Groq} \\ \hline
+Propuestas · válidas & 48 · 46 & 42 · 42 \\ \hline
+Validez & 95,8 \% & 100 \% \\ \hline
+Cobertura de líneas · ramas & 100 \% · 100 \% & 98,1 \% · 96,7 \% \\ \hline
+Mutantes detectados & \textbf{12/12 (100 \%)} & \textbf{10/12 (83,3 \%)} \\ \hline
+Sobrevivientes & --- & M02 y M11 \\ \hline
+Tokens por corrida & --- & 7.517 \\ \hline
+\end{tabular}
+\end{table}
+
+Con Groq sobreviven M02 y M11 en las dos corridas: son puntos ciegos y no azar. En M02, los pesos \code{[1, -1]} suman cero y tanto el original como el mutante lanzan \code{ValueError}; M11 solo se delata con una serie como \code{[5, 0]} y umbral 3, que ninguna prueba de Groq usa. La segunda corrida alcanzó 100 \% de líneas y ramas y aun así dejó sobrevivir ambos: \textbf{la cobertura no basta}. Con temperatura 0 el resultado tampoco es repetible: solo 8 de 42 archivos coinciden entre corridas.
+
+% ---------- 6. Decisiones ----------
+\section{Decisiones de diseño}
+
+\begin{itemize}[leftmargin=1.5cm]
+  \item \textbf{Plantillas como núcleo, modelo opcional y apagado.} Cumple la exigencia de funcionar sin credenciales y evita que el resultado dependa de un proveedor.
+  \item \textbf{Semillas defectuosas dentro del denominador.} El 95,8 \% mide que el filtro rechaza lo que debe, no que el generador sea perfecto.
+  \item \textbf{Reglas AST propias en lugar de Bandit.} Dan control sobre el contexto y la recomendación; Bandit queda como contraste documentado.
+  \item \textbf{Deuda asumida.} \code{RunPipeline} y otros casos de uso importan adaptadores concretos y hacen de raíz de composición; no se refactorizó tras el congelamiento de funcionalidades.
+\end{itemize}
+
+% ---------- 7. Límites ----------
+\section{Límites}
+
+\begin{itemize}[leftmargin=1.5cm]
+  \item \textbf{No es una \textit{sandbox}.} Las pruebas, también las de un modelo, se ejecutan en subprocesos con copia temporal, límite de tiempo y verificación del hash, pero sin aislar la red ni el sistema de archivos. Solo debe usarse con código propio o autorizado.
+  \item \textbf{Muestra pequeña.} Con 12 mutantes válidos cada uno pesa 8,3 puntos, 83,3 \% frente a 100 \% son dos mutantes, no una estadística general.
+  \item \textbf{Catálogo acotado.} 13 mutantes elegidos a mano sobre 6 funciones pequeñas.
+  \item \textbf{Falsos negativos de CG002.} No sigue alias ni importaciones directas (\code{from os import system}); Bandit sí. Bandit, a su vez, da falsos positivos con literales fijos.
+  \item \textbf{Heurística estática.} La regla de aserciones rechazó una vez una prueba correcta de Groq (1 de 42); se corrigió con pruebas de regresión.
+  \item \textbf{Alcance.} Solo funciones con contrato; no cubre efectos secundarios ni código de terceros, y no certifica OWASP.
+\end{itemize}
+
+% ---------- 8. Conclusiones ----------
+\section{Conclusiones}
+
+\begin{enumerate}[leftmargin=1.5cm]
+  \item El filtro con registro de rechazos y los mutantes permiten distinguir una suite que solo se ejecuta de otra que detecta defectos, las plantillas detectaron 12 de 12 mutantes válidos con 100 \% de cobertura de líneas y ramas.
+  \item La cobertura por sí sola no demuestra la eficacia de las pruebas, pues las pruebas de Groq alcanzaron 100 \% y aun así dejaron sobrevivir dos mutantes.
+  \item Toda la evidencia se reproduce con un comando, sin red ni credenciales, y sin modificar el código de referencia.
+\end{enumerate}
+
+% ---------- 9. Recomendaciones ----------
+\section{Recomendaciones}
+
+\begin{enumerate}[leftmargin=1.5cm]
+  \item Ampliar el catálogo de mutantes y comparar más modelos con el mismo contrato antes de generalizar conclusiones.
+  \item Seguir alias e importaciones directas en CG002 y contrastar los resultados con Bandit.
+  \item Guardar las respuestas crudas de cada corrida con un modelo, porque la temperatura 0 no garantiza repetibilidad.
+\end{enumerate}
+
+% ---------- Anexos ----------
+\section*{Anexos}
+\addcontentsline{toc}{section}{Anexos}
+
+\subsection*{Anexo A: Repositorio y reproducción}
+
+El código fuente, los contratos, el catálogo de mutantes y las instrucciones están publicados en GitHub:
+
+\begin{center}
+\url{https://github.com/adarboleda/codeguard-ai}
+\end{center}
+
+Tras instalar las dependencias, el pipeline completo y el replay de Groq se reproducen así:
+
+\begin{lstlisting}
+uv sync --frozen --group dev
+
+uv run codeguard all --run-id demo --scan-target samples/security
+
+uv run codeguard generate --source groq --replay groq-01 --run-id groq-01-replay
+uv run codeguard validate --run-id groq-01-replay
+uv run codeguard run --run-id groq-01-replay
+uv run codeguard mutate --run-id groq-01-replay
+uv run codeguard compare --templates demo --groq groq-01-replay
+\end{lstlisting}
+
+\subsection*{Anexo B: Evidencias de ejecución}
+
+Las capturas son salidas de los comandos y del reporte HTML de la corrida.
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/reporte_resumen.png}{Parte superior de report.html: resumen de la corrida con 48 propuestas, 46 válidas, 46 de 46 pruebas, 100 por ciento de cobertura, 12 de 12 mutantes y 4 hallazgos}
+    \caption{Resumen del reporte HTML de la corrida.}
+    \label{fig:reporte}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/contrato_clamp.png}{Salida de codeguard list para la función clamp, con sus 7 casos y el oráculo calculado a mano}
+    \caption{Contrato de clamp cargado con codeguard list.}
+    \label{fig:cap-contrato}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/prueba_generada.png}{Archivo test_clamp_cl_01.py generado a partir del caso CL-01}
+    \caption{Prueba generada automáticamente para el caso CL-01.}
+    \label{fig:cap-prueba}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/ledger_rechazos.png}{Salida de codeguard validate con 46 de 48 válidas y las dos semillas rechazadas con su motivo}
+    \caption{Validación: 46 de 48 válidas y rechazos con motivo.}
+    \label{fig:cap-ledger}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/ejecucion_cobertura.png}{Salida de codeguard run con 46 pruebas aprobadas y cobertura de líneas y ramas por módulo}
+    \caption{Ejecución de 46 pruebas y cobertura de sciref por módulo.}
+    \label{fig:cap-cobertura}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/mutantes.png}{Salida de codeguard mutate y tabla de los 13 mutantes con la prueba que detectó cada uno}
+    \caption{Evaluación de los 13 mutantes: 12 detectados y M03 equivalente.}
+    \label{fig:cap-mutantes}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/fallo_deliberado.png}{Entrada M04 del catálogo y su resultado KILLED en mutants.json}
+    \caption{Fallo deliberado M04 detectado por test\_clamp\_cl\_03.}
+    \label{fig:cap-m04}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/reporte_mutacion.png}{Sección Mutación del reporte HTML con el denominador explícito 12 de 12}
+    \caption{Sección de mutación del reporte HTML, con denominador explícito.}
+    \label{fig:cap-repmut}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/alertas.png}{Salida de codeguard scan con 4 hallazgos CG001 y CG002}
+    \caption{Alertas estáticas CG001 y CG002 sobre ejemplos sintéticos inseguros.}
+    \label{fig:cap-alertas}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/reporte_alertas.png}{Sección Avisos estáticos del reporte HTML con regla, severidad, ubicación, fragmento y recomendación}
+    \caption{Avisos estáticos en el reporte HTML, separados de las pruebas funcionales.}
+    \label{fig:cap-repalert}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/replay_groq.png}{Replay de groq-01 sin clave ni red: 42 de 42 válidas, 98,1 por ciento de líneas y 10 de 12 mutantes}
+    \caption{Replay de las respuestas guardadas de Groq y comparación con plantillas.}
+    \label{fig:cap-replay}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \figuraw{capturas/calidad_codigo.png}{Salida de ruff, mypy y pytest del repositorio}
+    \caption{Calidad del propio repositorio: ruff, mypy y 502 pruebas con 98,29 \% de cobertura.}
+    \label{fig:cap-calidad}
+\end{figure}
+
+% ---------- Bibliografía (APA 7) ----------
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0.5em}
+
+\bibitem[Bandit(s.f.)]{bandit}
+PyCQA. (s.f.). \textit{Bandit documentation}. \url{https://bandit.readthedocs.io/en/latest/}
+
+\bibitem[CERN(2023)]{cernsalmonella}
+CERN. (2023). \textit{Computer Security: Avoiding salmonella in your code}. \url{https://home.cern/computer-security-avoiding-salmonella-your-code/}
+
+\bibitem[Coverage.py(s.f.)]{coveragebranch}
+Coverage.py. (s.f.). \textit{Branch coverage measurement}. \url{https://coverage.readthedocs.io/en/latest/branch.html}
+
+\bibitem[DeMillo et~al.(1978)]{demillo1978}
+DeMillo, R. A., Lipton, R. J., y Sayward, F. G. (1978). Hints on test data selection: Help for the practicing programmer. \textit{Computer, 11}(4), 34--41. \url{https://doi.org/10.1109/C-M.1978.218136}
+
+\bibitem[Gamma et~al.(1994)]{gamma1994}
+Gamma, E., Helm, R., Johnson, R., y Vlissides, J. (1994). \textit{Design patterns: Elements of reusable object-oriented software}. Addison-Wesley.
+
+\bibitem[Groq(s.f.)]{groqdocs}
+Groq. (s.f.). \textit{GroqCloud documentation}. \url{https://console.groq.com/docs}
+
+\bibitem[HSF(s.f.)]{hsfpytest}
+HEP Software Foundation. (s.f.). \textit{Unit testing with pytest} [Material de formación]. \url{https://hsf-training.github.io/hsf-training-pytest-webpage/}
+
+\bibitem[Jia y Harman(2011)]{jia2011}
+Jia, Y., y Harman, M. (2011). An analysis and survey of the development of mutation testing. \textit{IEEE Transactions on Software Engineering, 37}(5), 649--678. \url{https://doi.org/10.1109/TSE.2010.62}
+
+\bibitem[Martin(2017)]{martin2017}
+Martin, R. C. (2017). \textit{Clean architecture: A craftsman's guide to software structure and design}. Prentice Hall.
+
+\bibitem[mutmut(s.f.)]{mutmut}
+mutmut. (s.f.). \textit{mutmut documentation}. \url{https://mutmut.readthedocs.io/en/latest/}
+
+\bibitem[OWASP(2025)]{owasp2025}
+OWASP Foundation. (2025). \textit{OWASP Top 10:2025} (versión en español). \url{https://top10.owasp.org/2025/es/}
+
+\bibitem[pytest(s.f.)]{pytest}
+pytest-dev. (s.f.). \textit{pytest: Getting started}. \url{https://docs.pytest.org/en/stable/getting-started.html}
+
+\bibitem[pytest-cov(s.f.)]{pytestcov}
+pytest-dev. (s.f.). \textit{pytest-cov} [Complemento de pytest]. \url{https://github.com/pytest-dev/pytest-cov}
+
+\bibitem[Python(s.f.)]{pyast}
+Python Software Foundation. (s.f.). \textit{ast: Abstract syntax trees}. \url{https://docs.python.org/3/library/ast.html}
+
+\end{thebibliography}
+
+\end{document}

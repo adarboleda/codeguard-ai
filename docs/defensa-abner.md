@@ -83,28 +83,33 @@ Preguntas que probablemente le hagan:
 | ¿Groq genera mejores pruebas que las plantillas? | Con nuestros datos no: igual validez y cobertura similar, pero detecta 10/12 frente a 12/12. Un modelo, un prompt, dos corridas. |
 | ¿Y si Groq inventa un valor esperado? | La regla 6 lo rechaza con `WRONG_EXPECTATION` sobre el código original y sigue contando en el denominador (pasó en `groq-02`: 2 pruebas de `threshold_crossings`). |
 | ¿El filtro se equivocó alguna vez? | Sí: rechazó 1 de 42 pruebas correctas de `groq-01` (comprobaba que `normalize_minmax` no muta su entrada). Se corrigió y se añadieron pruebas de regresión (#59). |
-| ¿Cómo protegieron la clave? | `.env` ignorado, `.env.example` vacío, gitleaks con regla propia para `gsk_`, secreto en GitHub y workflow manual; el código no imprime la clave. |
+| ¿Cómo protegieron la clave? | `.env` ignorado, `.env.example` vacío, gitleaks (en el hook de commit y en la CI) con regla propia para `gsk_`; el código no imprime la clave. Las corridas con Groq se hicieron en local y la CI nunca llama a Groq. |
 | ¿Se reproduce sin la clave? | Sí: `codeguard all` usa plantillas; con Groq, `--replay` regenera las pruebas desde las respuestas guardadas. |
 | ¿Por qué temperatura 0 no es repetible? | El proveedor no garantiza determinismo; por eso se guardan las respuestas crudas. |
 | ¿Qué pasa si el pytest de una propuesta se cuelga? | Timeout de 60 s por ejecución; un timeout nunca cuenta como detección de un mutante. |
+| ¿Es seguro ejecutar pruebas generadas por un modelo? | No es una sandbox: corren en subprocesos con copia temporal, límite de tiempo y verificación SHA-256, pero sin aislar la red ni el sistema de archivos. Solo se usa con código propio o autorizado y las pruebas del modelo pasan antes por el filtro. |
+| ¿Por qué `threshold_crossings` no tiene caso inválido? | Su contrato no define excepciones: toda serie es una entrada válida y las de 0 o 1 elemento devuelven `[]` (son frontera, 5 casos). No inventamos un contrato más estricto para completar la clase; la nota está en `specs/contracts.yaml`. |
+| ¿La CI ejecuta todo el pipeline? | No: ejecuta `ruff`, `mypy`, `pytest` con cobertura ≥ 80 % (98,29 % hoy) y `gitleaks`, en Ubuntu y Windows. El pipeline completo se verificó a mano y en el ensayo en limpio. |
+| ¿Dónde está la inversión de dependencias? | `GenerateTests`, `ValidateProposals` y `ValidationChain` dependen de puertos (`Protocol`) y se prueban con dobles. `RunPipeline` y los casos de uso de reporte importan adaptadores: hacen de raíz de composición. Es deuda asumida, no se refactorizó tras el feature freeze. |
 
 ## 4. Riesgos y pendientes detectados en la revisión
 
-- [ ] **Respuestas de Groq para el replay.** `out/` no se versiona y no existe en este equipo: sin
-      `out/groq-01/llm/` (o `groq-02`) no se puede mostrar la demo de Groq en modo replay ni dárselas a
-      Marcelo (su bloque usa M02). Tarea del 28/11 «Congelar las respuestas de Groq» sigue pendiente:
-      localizar la carpeta en la máquina donde se hizo la corrida, copiarla y probar
-      `codeguard generate --source groq --replay groq-01 --run-id groq-01-replay` sin `.env`.
-      Si se perdió, hay que repetir una corrida real (6 llamadas, ≈ 7.500 tokens); las cifras de
-      `groq-01` no se reproducirían exactamente (temperatura 0 no es repetible) y habría que actualizar
-      informe, comparación y diapositivas.
-- [ ] **Ejemplo desactualizado en el README** (línea 97): dice «12/13 mutantes detectados», pero la CLI
-      actual imprime «12/12 mutantes válidos detectados (13 en el catálogo)». Hay que corregir esa línea.
-- [ ] **Tiempo de la demo.** Corrida verificada hoy (29/11) en este equipo: cifras idénticas a
-      `templates-01` (48 · 46 · 46/46 · 100 % · 100 % · 12/12 · 4 hallazgos), pero tardó **127 s**
-      (validate 87 s, mutate 33 s, run 7 s), no los 49 s del respaldo ni «menos de un minuto» del guion.
-      En la defensa no ejecutar `codeguard all` en directo sin avisar: usar el `out/` ya generado y
-      lanzar el comando mientras se explica, o decir «≈ 2 minutos en Windows».
+- [x] **Respuestas de Groq para el replay.** Recuperadas el 30/11: `out/groq-01/llm/` tiene las 6
+      respuestas (`openai/gpt-oss-120b`, temperatura 0, 25/11, **7.517 tokens**, la cifra del informe).
+      Replay verificado sin clave ni red (`env -u GROQ_API_KEY`): 42 propuestas, 42/42 válidas, cobertura
+      98,1 % / 96,7 %, **10/12 detectados, sobreviven M02 y M11**, idéntico a la tabla del informe.
+      **Falta:** guardar una copia fuera de `out/` (no se versiona) y adjuntarla al release `v1.0`;
+      pasarle la carpeta a Marcelo, cuyo bloque usa M02.
+- [x] **Ejemplo desactualizado en el README** (línea 97): corregido a «12/12 mutantes válidos detectados
+      (13 en el catálogo)».
+- [x] **Tiempo de la demo.** 49 s en la corrida de respaldo y 127 s en otra máquina con Windows (validate
+      87 s, mutate 33 s, run 7 s). Corregido en el informe y en el guion. En la defensa no ejecutar
+      `codeguard all` en directo sin avisar: usar el `out/` ya generado o decir «≈ 2 minutos en Windows».
+- [ ] **Cuatro integrantes.** La guía del curso habla de cuatro estudiantes y de la intervención obligatoria
+      de los cuatro; el equipo es de tres. Confirmar con el docente y guardar la autorización por escrito.
+- [ ] **Informe E9:** la guía pide 4 a 6 páginas. La versión final está en LaTeX
+      (`docs/informe/informe_codeguard.tex`, con capturas en `docs/informe/capturas/`); compilarla en Overleaf
+      y comprobar que el cuerpo (de la introducción a las recomendaciones) no pase de 6 páginas.
 - [ ] Revisión final del informe contra el `out/` de v1.0 (cifras de la sección de Abner).
 - [ ] 1/12: CI en verde en `v1.0` y `gitleaks detect` limpio. 2/12: `make all` en la máquina de la defensa.
 - [ ] Marcar en la hoja de cálculo del cronograma el estado de las actividades de hoy cuando estén hechas.
