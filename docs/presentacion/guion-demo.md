@@ -9,19 +9,30 @@ corrida `templates-01` como respaldo si la red o la máquina fallan.
 - Tener preparada la carpeta de salida de la corrida de respaldo (`out/`, ignorada por git).
 - No tener `.env` en la máquina de la demo: la corrida con plantillas no lo necesita.
 
-## Plan de tiempos
+## Plan de tiempos (14 diapositivas, unos 13 minutos)
 
-| Minuto | Bloque | Qué se muestra |
-| --- | --- | --- |
-| 0:00 a 1:30 | Problema y objetivo | Pruebas que generamos sin revisión humana: ¿cómo sabemos que valen? |
-| 1:30 a 3:00 | Contrato y oráculo | `specs/contracts.yaml`: entradas, salidas esperadas calculadas a mano |
-| 3:00 a 5:00 | Generación y filtro | Propuestas, rechazos (`SYNTAX_ERROR`, `TAUTOLOGICAL_ASSERTION`) y `ledger.jsonl` |
-| 5:00 a 7:00 | Ejecución y cobertura | Pruebas en copia temporal, 46 de 46, 100 % de líneas y ramas |
-| 7:00 a 9:00 | Mutación | 13 mutantes, 12 detectados, M03 equivalente aparte |
-| 9:00 a 10:30 | Alertas estáticas | CG001 y CG002 sobre `samples/security`, 4 de 4 |
-| 10:30 a 12:00 | Reportes y reproducibilidad | `report.html`, CSV, `run_config.json` |
-| 12:00 a 14:00 | Límites y decisiones | Falsos negativos de CG002, Bandit, Groq frente a plantillas |
-| 14:00 a 15:00 | Cierre | Qué falta y qué sigue |
+| Diapositiva | Quién | Tiempo | Qué se muestra |
+| --- | --- | --- | --- |
+| 1 a 2 · Portada y problema | Christian | 1:15 | «Que las pruebas pasen no demuestra que sirvan»; `assert True` pasa siempre y el filtro lo rechaza con `TAUTOLOGICAL_ASSERTION` |
+| 3 · Contrato y oráculo | Christian | 0:45 | `specs/contracts.yaml`: 46 casos con esperados calculados a mano |
+| 4 · Arquitectura | Christian | 1:00 | Puertos y adaptadores, `Strategy`, cadena de reglas, `sciref` inmutable |
+| 5 · Generación y filtro | Abner | 1:00 | 48 propuestas, 46 válidas, rechazos con motivo y `ledger.jsonl` |
+| 6 · Ejecución y cobertura | Abner | 1:00 | 46 de 46, 100 % de líneas y ramas de `sciref` |
+| 7 · Mutación | Marcelo | 1:15 | 13 mutantes, 12 detectados, M03 equivalente aparte |
+| 8 · Alertas estáticas | Marcelo | 0:45 | CG001 y CG002, 4 de 4; son indicios, no OWASP |
+| 9 · Demo | Los tres | 2:45 | Prueba generada, 46 de 46, M04 detectado, `report.html` |
+| 10 · Plantillas frente a Groq | Abner | 1:00 | 12 de 12 frente a 10 de 12; la cobertura no basta |
+| 11 · Reproducibilidad | Abner | 0:20 | Semilla 42, `uv.lock`, CI, `--replay` |
+| 12 · Límites | Marcelo | 1:00 | No es *sandbox*, CG002 sin alias, muestra pequeña |
+| 13 · Quién hizo qué | Los tres | 0:45 | Cada uno dice su contribución en 15 s |
+| 14 · Cierre | Christian | 0:30 | Cumplido y trabajo futuro |
+
+Las notas del orador (quién habla, tiempo y qué decir) están en cada diapositiva de
+`CG-28-diapositivas.pptx`.
+
+**Reparto de la demo (diapositiva 9):** Christian muestra `out/demo/proposals/test_clamp_cl_01.py` y su caso
+CL-01; Abner abre `report.html` con 46 de 46 y la cobertura; Marcelo muestra M04 detectado por
+`test_clamp_cl_03` y la sección de alertas. Respaldo: capturas en `docs/informe/capturas/`.
 
 ## Comandos de la demo
 
