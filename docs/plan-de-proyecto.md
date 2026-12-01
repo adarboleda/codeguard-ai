@@ -330,18 +330,32 @@ Compartido por los tres: CG-25 (pruebas propias de CodeGuard, cada uno las de su
 
 ### 8.3 Checklist de entrega (28/11)
 
-- [ ] E1 — Repositorio con historial limpio y tag `v1.0`
-- [ ] E2 — README con reproducción completa (`make all`)
-- [ ] E3 — Paquete `sciref`: 6 funciones, 3 módulos, contratos
-- [ ] E4 — Especificaciones, ≥ 26 propuestas, validadas y ledger de rechazos
-- [ ] E5 — Resultados de pytest y cobertura de líneas y ramas solo de `sciref`
-- [ ] E6 — 13 mutantes con id, diferencia y entrada testigo
-- [ ] E7 — Informe de detección por función, tasa con denominador y análisis de sobrevivientes
-- [ ] E8 — Alertas `CG001`/`CG002` con ejemplos seguros e inseguros
-- [ ] E9 — Informe técnico de 4 a 6 páginas
-- [ ] E10 — Diapositivas y guion de demo
-- [ ] PA 01–PA 10 verificadas una por una en la matriz de evidencias
-- [ ] Ensayo de reproducción en limpio aprobado (CG-29)
+Estado al 30/11, verificado ejecutando el proyecto (502 pruebas pasadas, `ruff` y `mypy` limpios, `codeguard all` completo y replay de Groq):
 
-* [ ] Extensión Groq: integrada con su tabla comparativa y respuestas para replay, o descartada y documentada como trabajo futuro
+- [x] E1 — Repositorio con historial limpio y tag `v1.0`
+- [x] E2 — README con reproducción completa (`make all`; en Windows sin `make`, `uv run codeguard all`)
+- [x] E3 — Paquete `sciref`: 6 funciones, 3 módulos, contratos
+- [x] E4 — Especificaciones, ≥ 26 propuestas, validadas y ledger de rechazos
+- [x] E5 — Resultados de pytest y cobertura de líneas y ramas solo de `sciref`
+- [x] E6 — 13 mutantes con id, diferencia y entrada testigo
+- [x] E7 — Informe de detección por función, tasa con denominador y análisis de sobrevivientes
+- [x] E8 — Alertas `CG001`/`CG002` con ejemplos seguros e inseguros
+- [ ] E9 — Informe técnico de 4 a 6 páginas (fuente LaTeX en `docs/informe/informe_codeguard.tex` con capturas en `docs/informe/capturas/`; borrador en Markdown en `docs/informe/informe-tecnico.md`; falta compilarlo en Overleaf y comprobar que el cuerpo no pase de 6 páginas)
+- [x] E10 — Diapositivas y guion de demo
+- [x] PA 01–PA 10 verificadas una por una en la matriz de evidencias (PA 10 y RF 08, a falta de CG-29)
+- [ ] Ensayo de reproducción en limpio aprobado por una persona distinta del autor del README (CG-29)
+
+* [x] Extensión Groq: integrada con su tabla comparativa y respuestas para replay (`out/groq-01/llm/`, replay verificado el 30/11)
 * [ ] Revisión final: ninguna clave en el historial de Git (`gitleaks detect` limpio)
+
+## 9. Desviaciones respecto al plan (30/11)
+
+Lo que cambió frente a lo escrito arriba, para que el plan, la guía del curso y el repositorio cuenten lo mismo. El texto de las secciones anteriores se conserva como se acordó el 17/11.
+
+| Tema | Lo que decía el plan | Lo que hay | Qué hacer |
+| --- | --- | --- | --- |
+| Integrantes | §1: equipo de tres, «autorizado» | La guía del curso habla de **cuatro** estudiantes y de la intervención obligatoria de los cuatro | **Pendiente:** confirmar con el docente y guardar la autorización por escrito antes de la entrega |
+| CI | §2.2 y §3: la CI ejecuta `make all` y sube `out/` como artefacto | `ci.yml` ejecuta `ruff`, `mypy`, `pytest` con cobertura ≥ 80 % y `gitleaks`, en Ubuntu y Windows. La reproducción completa se verificó a mano y en el ensayo en limpio | Aceptado: el README ya describe lo que hace la CI. Ejecutar `codeguard all` en la CI queda como mejora |
+| Workflow de Groq | §2.4: `llm-experiment.yml` manual con el secreto en GitHub | No existe. Las corridas con Groq se hicieron en local con `.env`; las respuestas están en `out/<corrida>/llm/` | Aceptado: la CI nunca llama a Groq, que era el objetivo |
+| Capas | §2.1: `application/` depende solo de puertos (`Protocol`) | `GenerateTests`, `ValidateProposals` y `ValidationChain` sí. `run_pipeline.py`, `run_suite.py`, `compute_metrics.py` y `compare_sources.py` importan adaptadores concretos y hacen de raíz de composición. `EvaluateMutants`, `ScanStatic` y `BuildReport` son funciones (`run_mutation_stage`, `run_scan_stage`, `build_summary_report`), no clases | Deuda asumida: no se refactoriza tras el *feature freeze*. Decirlo si preguntan por la inversión de dependencias |
+| Clases de caso | §5.1: casos normal, frontera e inválido por función | `threshold_crossings` no tiene caso inválido: su contrato no define excepciones (nota en `specs/contracts.yaml`) | Justificado en el informe, el guion y la defensa |

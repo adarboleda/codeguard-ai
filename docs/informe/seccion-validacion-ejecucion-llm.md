@@ -23,7 +23,7 @@ El filtro también se equivocó una vez. La primera validación de `groq-01` rec
 
 ## 2. Ejecución y cobertura
 
-Solo las propuestas válidas llegan a `pytest`. Se copian con el paquete bajo estudio a una carpeta temporal y se ejecutan en un subproceso con tiempo límite (60 s, configurable en `codeguard.toml`); el resultado se lee del JUnit XML. `reference/sciref` nunca se escribe y su SHA-256 se verifica antes y después. **Con plantillas se ejecutaron 46 pruebas y pasaron las 46**; una corrida completa de `codeguard all` (generar, validar, ejecutar, 13 mutantes y análisis estático) tarda menos de minuto y medio.
+Solo las propuestas válidas llegan a `pytest`. Se copian con el paquete bajo estudio a una carpeta temporal y se ejecutan en un subproceso con tiempo límite (60 s, configurable en `codeguard.toml`); el resultado se lee del JUnit XML. `reference/sciref` nunca se escribe y su SHA-256 se verifica antes y después. **Con plantillas se ejecutaron 46 pruebas y pasaron las 46**; una corrida completa de `codeguard all` (generar, validar, ejecutar, 13 mutantes y análisis estático) tardó 49 s en la corrida de respaldo `templates-01` y 127 s el 29/11 en otra máquina con Windows 11 (validar 87 s, mutar 33 s, ejecutar 7 s). El tiempo depende de la máquina y del antivirus, porque la validación lanza un Python nuevo por cada propuesta; `results.json` registra la duración de cada fase.
 
 La cobertura se mide con `pytest-cov` solo sobre `sciref` y solo sobre la suite base, con líneas y ramas por separado. Con plantillas: **100 % de líneas y 100 % de ramas** (54 sentencias y 30 ramas), frente a la meta del 90 % / 85 %. Pero la cobertura no basta, y los datos lo muestran: la suite de `groq-02` también alcanza el 100 % de ambas y aun así deja sobrevivir dos mutantes (apartado 4). Ejecutar una línea no es comprobar su resultado.
 
@@ -69,6 +69,7 @@ Una segunda llamada real (`groq-02`) dio 43 propuestas, 41 válidas (95,3 %), 10
 - **Validez en parte por construcción.** La de las plantillas se apoya en un oráculo hecho a mano y en plantillas deterministas.
 - **Heurística estática.** La regla de aserciones analiza el código sin ejecutarlo y puede equivocarse, como ocurrió una vez.
 - **Dependencia del proveedor.** `--replay` conserva las pruebas, no el comportamiento del modelo.
+- **No es una sandbox.** Las pruebas propuestas (también las de un modelo) se ejecutan en subprocesos con copia temporal, límite de tiempo y verificación SHA-256 de `sciref`, pero sin aislar la red ni el sistema de archivos. Solo debe usarse con código propio o autorizado.
 
 ## Cómo reproducir las cifras
 

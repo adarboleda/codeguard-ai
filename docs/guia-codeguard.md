@@ -2,7 +2,7 @@
 
 > Estado (29/11): CodeGuard AI funciona de principio a fin con un comando: genera pruebas `pytest` desde contratos YAML, las filtra, las ejecuta con cobertura de líneas y ramas, las enfrenta a 13 mutantes controlados y emite alertas estáticas (`eval`, `exec`, `shell=True`, `os.system`). Todo se exporta a JSON, CSV y HTML. Esta guía cubre la instalación, la comprobación y un recorrido para explicarlo etapa por etapa. Todo se ejecuta en la terminal (PowerShell) y se mira en el navegador. No hay servidor ni dashboard.
 >
-> **Qué se comprobó el 29/11** (Windows 11, Python 3.12.16 con uv 0.13.7): `ruff check` y `ruff format --check` limpios, `mypy` sin errores (124 archivos), **502 pruebas pasadas con 98,29 % de cobertura de `src/codeguard`** (la CI exige 80 %), el pipeline completo (`codeguard all`) y cada etapa por separado. **Qué no se comprobó:** la llamada real a Groq, el modo `--replay` con respuestas reales (no hay ninguna en este equipo, ver Parte 2, sección 9), la CI en GitHub, `gitleaks` ni `pre-commit`.
+> **Qué se comprobó el 29/11** (Windows 11, Python 3.12.16 con uv 0.13.7): `ruff check` y `ruff format --check` limpios, `mypy` sin errores (124 archivos), **502 pruebas pasadas con 98,29 % de cobertura de `src/codeguard`** (la CI exige 80 %), el pipeline completo (`codeguard all`) y cada etapa por separado. El 30/11 se verificó además el modo `--replay` con las respuestas reales de `groq-01` (Parte 2, sección 9). **Qué no se comprobó:** la llamada real a Groq, la CI en GitHub, `gitleaks` ni `pre-commit`.
 
 ## **La idea general (para abrir y para cerrar)**
 
@@ -386,21 +386,20 @@ Genera `summary.json`, `results.json` y `report.html`. Abre `report.html`: tiene
 
 ### **9. La extensión con Groq (2 minutos, opcional)**
 
-> ⚠️ **Estado:** la parte «en vivo» necesita la clave en `.env` y gasta cuota (≈ 7.500 tokens por corrida, 6 llamadas). La parte `--replay` necesita las respuestas guardadas de una corrida anterior (`out\<corrida>\llm\`), que **no están en el repositorio ni en este equipo**. Esta guía no pudo ejecutar ninguna de las dos. Consigue esas respuestas antes de la defensa.
+> ✅ **Estado (30/11):** el modo `--replay` **está verificado** con las respuestas reales de la corrida `groq-01` (`out\groq-01\llm\`, 6 archivos, 7.517 tokens), sin clave ni red. Dio 42/42 válidas, cobertura 98,1 % / 96,7 % y 10/12 mutantes detectados (sobreviven M02 y M11), igual que el informe. La llamada **en vivo** a Groq no se repitió: necesita la clave en `.env` y gasta cuota (≈ 7.500 tokens por corrida, 6 llamadas). `out\` no se versiona: **guarda una copia de `out\groq-01\llm\` fuera del repositorio** y adjúntala al release `v1.0`; sin ella no hay replay.
 
 ```powershell
-# En vivo (necesita .env y --all-extras):
+# Sin clave ni red, con las respuestas guardadas (verificado el 30/11):
+uv run codeguard generate --source groq --replay groq-01 --run-id groq-01-replay
+uv run codeguard validate --run-id groq-01-replay
+uv run codeguard run --run-id groq-01-replay
+uv run codeguard mutate --run-id groq-01-replay
+
+# Comparar las dos fuentes (demo = corrida con plantillas):
+uv run codeguard compare --templates demo --groq groq-01-replay
+
+# En vivo (opcional; necesita .env y --all-extras, gasta cuota):
 uv run codeguard generate --source groq --run-id groq-live
-uv run codeguard validate --run-id groq-live
-uv run codeguard run --run-id groq-live
-uv run codeguard mutate --run-id groq-live
-
-# Sin clave ni red, con las respuestas guardadas:
-uv run codeguard generate --source groq --replay groq-live --run-id groq-replay
-# ... y luego validate, run y mutate con --run-id groq-replay
-
-# Comparar las dos fuentes:
-uv run codeguard compare --templates demo --groq groq-live
 ```
 
 `compare` escribe `out\comparison\comparison.md` y `comparison.json` (comprobado: funciona también con dos corridas de plantillas).
@@ -494,7 +493,7 @@ No hay nada que apagar. Para empezar limpio la próxima vez:
 | #58, #62 | Fuente con Groq y modo `--replay`; comparación plantillas frente a Groq | Extensión opcional, medida con las mismas métricas |
 | #72 y siguientes | Integración del evaluador de mutantes, README, informe, matriz RF/PA, guion y ensayo de reproducción | Cerrar la entrega con evidencia verificable |
 
-**Pendiente:** conservar las respuestas de Groq para el modo `--replay` (la carpeta `out\<corrida>\llm\` de `groq-01` o `groq-02`); el ejemplo de salida del README (línea 97) dice «12/13 mutantes detectados», cuando la CLI imprime «12/12 mutantes válidos detectados (13 en el catálogo)»; ensayo de reproducción en limpio con una persona distinta del autor del README (CG-29); CI en verde y `gitleaks detect` limpio sobre `v1.0` antes de la entrega del 1/12.
+**Pendiente:** guardar una copia de `out\groq-01\llm\` y adjuntarla al release `v1.0` (CG-30); confirmar por escrito con el docente que el equipo de tres personas es válido; informe consolidado exportado a PDF (4 a 6 páginas); ensayo de reproducción en limpio con una persona distinta del autor del README (CG-29); CI en verde y `gitleaks detect` limpio sobre `v1.0` antes de la entrega del 1/12.
 
 ---
 

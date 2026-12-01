@@ -32,6 +32,23 @@ CodeGuard AI implementa un pipeline auditable de punta a punta sobre un paquete 
 6. **Análisis estático de seguridad**: detecta patrones inseguros (`CG001` para `eval`/`exec` y `CG002` para `subprocess(..., shell=True)` / `os.system`) con reglas AST propias.
 7. **Reportes reproducibles**: consolida metadatos (`run_config.json`), resumen (`summary.json`), métricas con denominadores explícitos (`results.json`) y un reporte autocontenido en HTML (`report.html`) con tres secciones separadas (pruebas funcionales, mutación y avisos estáticos).
 
+### Qué genera la herramienta y qué aporta una persona
+
+| Lo escribe una persona (especificación) | Lo genera CodeGuard AI |
+|---|---|
+| Las 6 funciones de `reference/sciref/` y sus contratos | Los 46 archivos `test_*.py` de plantilla, uno por caso del contrato, sin copiar y pegar (`codeguard generate` los recrea byte a byte) |
+| Los 46 casos de `specs/contracts.yaml`, con entradas y valores esperados calculados a mano | El registro de validación (`ledger.jsonl`) con el estado y el motivo de cada propuesta |
+| Las 2 semillas defectuosas de `specs/seeds_defective.yaml` (rotas a propósito: 46 + 2 = 48 propuestas) | Resultados de `pytest`, cobertura de líneas y ramas, y la clasificación de los 13 mutantes |
+| El catálogo de 13 mutantes (`mutants/catalog.yaml`) y los ejemplos de `samples/security/` | Las alertas `CG001` y `CG002`, los reportes JSON, CSV y HTML y `run_config.json` |
+
+Con Groq (opcional), el modelo propone además pruebas a partir del contrato; pasan por el mismo filtro y los valores esperados que invente se rechazan, porque el oráculo sigue siendo el contrato.
+
+### Alcance y límites de seguridad
+
+- **CodeGuard AI no es una sandbox.** Ejecuta código (las pruebas propuestas) en subprocesos, con copia temporal, límite de tiempo y verificación SHA-256 de `reference/sciref/`, pero sin aislar la red, el sistema de archivos ni los privilegios. Úsalo solo con código propio o de origen autorizado; las pruebas generadas por un modelo requieren el mismo cuidado.
+- Las alertas `CG001` y `CG002` son **indicios para revisión humana**, no pruebas de explotación ni una cobertura de OWASP Top 10.
+- Solo sirve para funciones con un contrato escrito. No cubre efectos secundarios ni código de terceros.
+
 ---
 
 ## Requisitos e instalación con `uv`
@@ -94,7 +111,7 @@ Todo el experimento base se reproduce en un solo comando, sin credenciales ni ac
    El comando encadena en orden `generate` → `validate` → `run` → `mutate` → `scan` → `report` y al terminar muestra una línea equivalente a:
 
    ```text
-   Pipeline completo (run_id=demo-repro): 46/48 válidas | 46 pruebas base OK | cobertura 100.0 % líneas / 100.0 % ramas | 12/13 mutantes detectados | 4 hallazgos estáticos | run_config: out/demo-repro/run_config.json
+   Pipeline completo (run_id=demo-repro): 46/48 válidas | 46 pruebas base OK | cobertura 100.0 % líneas / 100.0 % ramas | 12/12 mutantes válidos detectados (13 en el catálogo) | 4 hallazgos estáticos | run_config: out/demo-repro/run_config.json
    ```
 
    > Si la suite base falla o si cambia el hash SHA-256 de `reference/sciref/` antes o durante la corrida, el pipeline aborta con código de salida `1`.

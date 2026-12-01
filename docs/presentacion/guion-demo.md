@@ -25,7 +25,8 @@ corrida `templates-01` como respaldo si la red o la máquina fallan.
 
 ## Comandos de la demo
 
-Un solo comando reproduce todo el pipeline (tarda menos de un minuto):
+Un solo comando reproduce todo el pipeline (49 s en la corrida de respaldo; en otra máquina con
+Windows 11 tardó 127 s el 29/11, así que conviene lanzarlo antes y enseñar el `out/` ya generado):
 
 ```
 codeguard all --run-id demo --scan-target samples/security
@@ -51,7 +52,7 @@ Su oráculo está en el comentario del archivo: 0 ≤ 5 ≤ 10, así que el resu
 | Cobertura de líneas y ramas de `sciref` | 100 % y 100 % |
 | Mutantes detectados | 12 de 12 válidos (100 %); M03 equivalente |
 | Alertas estáticas | 4 (CG001 ×2, CG002 ×2), las 4 de los ejemplos inseguros |
-| Tiempo total de la corrida | 49,3 s |
+| Tiempo total de la corrida | 49,3 s en la corrida de respaldo; 127 s en otra máquina con Windows (depende del equipo y del antivirus) |
 
 ## Qué decir de los límites (obligatorio)
 
@@ -60,6 +61,11 @@ Su oráculo está en el comentario del archivo: 0 ≤ 5 ≤ 10, así que el resu
 - Bandit da falsos positivos con literales fijos (`eval("1 + 1")`). Nuestras reglas no.
 - Con Groq, dos mutantes sobreviven (M02 y M11), frente a cero con plantillas. Ver
   `docs/informe/comparacion-plantillas-groq.md`.
+- CodeGuard AI **no es una sandbox**: ejecuta las pruebas propuestas en subprocesos con copia temporal,
+  límite de tiempo y verificación SHA-256, pero sin aislar la red ni el sistema de archivos. Solo se usa con
+  código propio o autorizado, también con las pruebas de un modelo.
+- `threshold_crossings` no tiene caso inválido porque su contrato no define excepciones: las series de 0 o 1
+  elemento son casos frontera.
 
 ## Cierre
 
